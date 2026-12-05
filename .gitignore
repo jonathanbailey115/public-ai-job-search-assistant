@@ -1,0 +1,24 @@
+.env
+*.db
+*.sqlite
+*.sqlite3
+output/
+state/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+rendercv_output/
+
+# dashboard frontend
+web/node_modules/
+web/dist/
+web/*.tsbuildinfo
+
+# your personal data (copy the *.example.yaml files)
+data/profile.yaml
+*.pdf

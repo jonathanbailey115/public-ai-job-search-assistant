@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jobassist"
+version = "0.1.0"
+description = "Self-hosted job and internship search assistant that tailors truthful resumes with Claude"
+requires-python = ">=3.12"
+dependencies = [
+  "httpx>=0.27",
+  "sqlalchemy>=2.0",
+  "pydantic>=2.6",
+  "pyyaml>=6.0",
+  "python-dotenv>=1.0",
+  "beautifulsoup4>=4.12",
+  "anthropic>=0.40",
+  "rendercv[full]>=2.8",
+  # dashboard
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.29",
+  "argon2-cffi>=23.1",
+  "itsdangerous>=2.1",
+  "pypdfium2>=4.30",
+  "pillow>=10.0",  # pypdfium2's to_pil() needs it for the dashboard's PNG previews
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+jobassist = "jobassist.run:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Body", "fastapi.Depends", "fastapi.Query"]

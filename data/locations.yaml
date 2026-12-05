@@ -1,0 +1,36 @@
+# Where you can work on-site or hybrid, by approximate drive time from your home city.
+# Remote jobs are always fine. Copy this file and replace the example values with your own.
+#
+#   minutes <= max_commute_minutes        -> "commutable" (full credit)
+#   minutes <= long_commute_max_minutes   -> "long commute": hybrid only;
+#                                            fully on-site is dropped, unknown is flagged
+#   anything else on-site                 -> dropped (internships: kept only as a summer move,
+#                                            ranked by housing help and nearby state)
+#
+# A place only matches when the posting also names your home state (abbreviation or full
+# name), unless `state_optional: true` (for names unique enough on their own, or a city just
+# over a state line), so "Springfield, MA" never matches a Springfield in another state.
+
+home_city: Springfield
+home_state: {abbr: ST, name: Example State}
+
+# States you would consider for a summer internship that needs a move (used for ranking).
+nearby_states:
+  - {abbr: ST, name: Example State}
+  - {abbr: OH, name: Ohio}
+  - {abbr: IN, name: Indiana}
+  - {abbr: TN, name: Tennessee}
+
+max_commute_minutes: 60
+long_commute_max_minutes: 95
+
+places:
+  - {name: Springfield, minutes: 0}
+  - {name: Cedar Falls, minutes: 20}
+  - {name: Maple Ridge, minutes: 25}
+  - {name: Riverside, minutes: 35}
+  - {name: Fairview, minutes: 40}
+  - {name: Pine Valley, minutes: 45}
+  # Long commutes: hybrid jobs only
+  - {name: Capital City, minutes: 80}
+  - {name: Lakeport, minutes: 90, state_optional: true}

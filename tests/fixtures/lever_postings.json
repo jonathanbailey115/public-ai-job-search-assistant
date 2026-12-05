@@ -1,0 +1,23 @@
+[
+  {
+    "id": "a1b2c3d4-0001",
+    "text": "QA Engineering Intern (Summer 2027)",
+    "hostedUrl": "https://jobs.lever.co/examplesoft/a1b2c3d4-0001",
+    "applyUrl": "https://jobs.lever.co/examplesoft/a1b2c3d4-0001/apply",
+    "createdAt": 1795996800000,
+    "workplaceType": "remote",
+    "categories": {"commitment": "Intern", "location": "Remote, US", "team": "Quality"},
+    "descriptionPlain": "Write and run manual and automated test cases for our web app. 10-week summer internship, full-time.",
+    "lists": [{"text": "Requirements", "content": "<li>Coursework in software testing or software engineering</li><li>Familiarity with Git</li>"}],
+    "additionalPlain": "Students pursuing a CS degree are encouraged to apply."
+  },
+  {
+    "id": "a1b2c3d4-0002",
+    "text": "Staff Security Engineer",
+    "hostedUrl": "https://jobs.lever.co/examplesoft/a1b2c3d4-0002",
+    "createdAt": 1795996800000,
+    "workplaceType": "onsite",
+    "categories": {"commitment": "Full-time", "location": "Austin, TX"},
+    "descriptionPlain": "Lead our application security program."
+  }
+]

@@ -1,0 +1,28 @@
+x-common: &common
+  build: .
+  image: jobassist:latest
+  env_file: .env
+  environment:
+    DB_PATH: state/jobassist.db
+    OUTPUT_DIR: output
+    PROFILE_PATH: data/profile.yaml
+    BOARDS_PATH: data/boards.yaml
+    LOCATIONS_PATH: data/locations.yaml
+  volumes:
+    - ./data:/app/data            # edit profile.yaml / boards.yaml without rebuilding
+    - ./state:/app/state          # SQLite database, run lock, RenderCV cache
+    - ./output:/app/output        # resume / cover letter PDFs, YAML and fact-check notes
+
+services:
+  # The twice-daily job (started by the systemd timer). Nothing listens on the network.
+  jobassist:
+    <<: *common
+
+  # The web dashboard. Only published on DASHBOARD_BIND (set it to the server's Tailscale
+  # IP, e.g. YOUR_TAILSCALE_IP). The default 127.0.0.1 keeps it off every network.
+  dashboard:
+    <<: *common
+    command: ["dashboard", "--port", "8800"]
+    ports:
+      - "${DASHBOARD_BIND:-127.0.0.1}:8800:8800"
+    restart: unless-stopped

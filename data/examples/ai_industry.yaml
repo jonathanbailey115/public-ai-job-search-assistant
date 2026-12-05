@@ -1,0 +1,34 @@
+# Reference resume: AI-industry roles (applied AI internships, AI operations, data annotation
+# and evaluation, AI QA). Built only from Alex's profile facts.
+status: draft_for_review
+families: [ai, software]
+rationale: >-
+  AI roles look for people who build working software, handle structured data carefully and
+  check their own work. The job-search assistant leads: it is a deployed tool that calls the
+  Claude API for scoring and tailoring, processes ~18,000 postings a run, and has a
+  fact-checking step, which is exactly the "build and check AI features" work these roles
+  describe. The AI tools row lists what he really uses. The TypeScript (React) app shows building a real tool with data import/export
+  and rule logic; the event scheduler and library database projects show data handling, validation and SQL; the
+  home server shows comfort running systems. Python is listed honestly as basic. The software
+  coursework line fits best. Job bullets favor accuracy and following procedures.
+# No objective: the projects already say what he is after, and space goes to them.
+objective: null
+education_fact_ids: [edu.esu.gpa, edu.esu.coursework_software]
+skills:
+  Languages: [skill.typescript, skill.javascript, skill.python, skill.sql, skill.java, skill.csharp]
+  AI tools: [skill.claudeapi, skill.claudecode, skill.cline, skill.lmstudio]
+  Development: [skill.react, skill.tsx, skill.components, skill.vite]
+  Databases: [skill.mysql, skill.dbdesign]
+  Tools: [skill.git, skill.github, skill.npm]
+  Systems: [skill.linux]
+  Practices: [skill.validation, skill.errors, skill.debugging, skill.docs]
+projects:
+  - {entry_id: proj.jobassist, fact_ids: [proj.jobassist.b1, proj.jobassist.b2, proj.jobassist.b3, proj.jobassist.b4]}
+  - {entry_id: proj.planner, fact_ids: [proj.planner.b1, proj.planner.b4, proj.planner.b3]}
+  - {entry_id: proj.calendar, fact_ids: [proj.calendar.b1, proj.calendar.b2, proj.calendar.b3]}
+  - {entry_id: proj.hotel, fact_ids: [proj.hotel.b1, proj.hotel.b4]}
+experience:
+  - {entry_id: exp.grocer, fact_ids: [exp.grocer.b1, exp.grocer.b2]}
+  - {entry_id: exp.market, fact_ids: [exp.market.b1]}
+  - {entry_id: exp.hardware, fact_ids: [exp.hardware.b2]}
+  - {entry_id: exp.diner, fact_ids: [exp.diner.b5]}

@@ -1,0 +1,41 @@
+# Reference resume: IT support / systems administration / networking & security roles.
+# Built only from Alex's profile facts (ids below). Used as few-shot guidance for tailoring
+# and as the no-AI fallback selection for these fields.
+status: draft_for_review
+families: [it-support, networking-security]
+rationale: >-
+  Leads with the home Linux server (real hands-on administration, remote access, private
+  networking) and the Packet Tracer network design (IP addressing and routing), then the
+  database projects for breadth. Networking coursework is the strongest course line for
+  these roles. Job bullets favor helping people with questions and problems, accuracy,
+  and training others: the help-desk side of customer service. The informal technical
+  support entry (a home printer's DHCP problem fixed, Tailscale set up for
+  friends and family) is the closest thing to help-desk work, so it is shown. CompTIA Security+
+  appears only as "in progress": no certification is held.
+# Objective: yes for these roles. The text is written per posting (role and company named)
+# and may only restate the facts it cites.
+objective: >-
+  2-3 lines: Computer Science student at Example State University seeking <role> at
+  <company>; hands-on with Linux server administration, Tailscale private networking, Cisco
+  Packet Tracer and network troubleshooting, through a personal home server, a team network
+  design and helping friends. Cites skill.linux, skill.tailscale, skill.packettracer,
+  skill.ipconfig, proj.homelab.b1, proj.netdesign.b1, sup.informal.b2.
+certification_ids: [cert.secplus]
+education_fact_ids: [edu.esu.gpa, edu.esu.coursework_networking]
+skills:
+  Systems: [skill.linux, skill.netconfig, skill.tailscale, skill.ipconfig, skill.drivers, skill.docker]
+  Tools: [skill.packettracer, skill.git, skill.github, skill.xampp]
+  Languages: [skill.python, skill.sql, skill.csharp, skill.java, skill.typescript]
+  Databases: [skill.mysql]
+  Practices: [skill.debugging, skill.docs, skill.validation]
+projects:
+  - {entry_id: proj.homelab, fact_ids: [proj.homelab.b5, proj.homelab.b6, proj.homelab.b3, proj.homelab.b1]}
+  - {entry_id: proj.netdesign, fact_ids: [proj.netdesign.b1, proj.netdesign.b2]}
+  - {entry_id: proj.calendar, fact_ids: [proj.calendar.b1, proj.calendar.b4, proj.calendar.b6]}
+support:
+  - {entry_id: sup.informal, fact_ids: [sup.informal.b2, sup.informal.b1]}
+experience:
+  - {entry_id: exp.grocer, fact_ids: [exp.grocer.b4, exp.grocer.b1]}
+  - {entry_id: exp.market, fact_ids: [exp.market.b1]}
+  - {entry_id: exp.hardware, fact_ids: [exp.hardware.b1, exp.hardware.b2]}
+  - {entry_id: exp.diner, fact_ids: [exp.diner.b3]}

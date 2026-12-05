@@ -1,0 +1,13 @@
+[Unit]
+Description=Job search assistant (one run)
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=YOUR_USER
+WorkingDirectory=/home/YOUR_USER/job-search-assistant
+ExecStart=/usr/bin/docker compose run --rm -e JOBASSIST_TRIGGER=timer jobassist run
+TimeoutStartSec=90min
+Nice=10

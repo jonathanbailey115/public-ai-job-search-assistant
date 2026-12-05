@@ -1,0 +1,35 @@
+# Company job boards to check on every run.
+#
+# These are example seeds: well-known companies with public internship boards. Replace or
+# extend them with employers you care about. The program also LEARNS new boards automatically:
+# any Greenhouse / Lever / Ashby link found in the SimplifyJobs lists is added to the
+# database's boards table, and checked on later runs.
+#
+# Add local employers you care about by hand. Find the slug in the careers URL:
+#   Greenhouse: boards.greenhouse.io/<slug>  or  job-boards.greenhouse.io/<slug>
+#   Lever:      jobs.lever.co/<slug>
+#   Ashby:      jobs.ashbyhq.com/<slug>
+
+greenhouse:
+  - {slug: thealleninstitute, company: The Allen Institute for AI}
+  - {slug: bandwidth, company: Bandwidth}
+  - {slug: sharkninjaoperatingllc, company: SharkNinja}
+  - {slug: addepar1, company: Addepar}
+  - {slug: andurilindustries, company: Anduril}
+  - {slug: sigmacomputing, company: Sigma Computing}
+  - {slug: gofundme, company: GoFundMe}
+  - {slug: tactilemedical, company: Tactile Medical}
+
+lever:
+  - {slug: tri, company: Toyota Research Institute}
+  - {slug: zoox, company: Zoox}
+  - {slug: spotify, company: Spotify}
+  - {slug: veeva, company: Veeva Systems}
+  - {slug: field-ai, company: Field AI}
+
+ashby:
+  - {slug: illumio, company: Illumio}
+  - {slug: notion, company: Notion}
+  - {slug: skydio, company: Skydio}
+  - {slug: shield, company: Shield AI}
+  - {slug: patreon, company: Patreon}

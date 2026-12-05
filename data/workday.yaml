@@ -1,0 +1,16 @@
+# Workday career sites to search on every run (public "CXS" endpoints, read-only).
+#
+# slug = "tenant.wdN/Site" taken from the careers URL:
+#   https://<tenant>.<wdN>.myworkdayjobs.com/<Site>
+#   e.g. https://acme.wd5.myworkdayjobs.com/Acme_Careers  ->  acme.wd5/Acme_Careers
+#           (Site is case-sensitive)
+# Each site is searched for a few keywords (intern, co-op, help desk), not listed in full.
+# Workday tenants found in SimplifyJobs links are learned automatically and searched for
+# "intern" only, a few per run in rotation (MAX_LEARNED_ATS_BOARDS).
+#
+# Add the big local employers in your area (hospitals, banks, insurers, manufacturers,
+# universities: many use Workday). A wrong slug shows up as "workday/<slug> (HTTP 404)" in
+# the run's failed boards; fix or remove it.
+
+workday: []
+  # - {slug: acme.wd5/Acme_Careers, company: Acme Corp}

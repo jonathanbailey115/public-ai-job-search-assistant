@@ -1,0 +1,4 @@
+{"count": 2, "results": [
+ {"id": "4501", "title": "<strong>IT</strong> Intern", "description": "Support desktop users and the help desk at our Elm Grove plant this summer...", "redirect_url": "https://www.adzuna.com/details/4501", "company": {"display_name": "Example Manufacturing"}, "location": {"display_name": "Elm Grove, Scott County"}, "created": "2026-11-28T10:00:00Z", "contract_time": "full_time", "salary_min": 17.0, "salary_max": 19.0},
+ {"id": "4502", "title": "Network Operations Intern", "description": "Monitor network health...", "redirect_url": "https://www.adzuna.com/details/4502", "company": {"display_name": "Riverbend Telecom"}, "location": {"display_name": "Springfield, Fayette County"}, "created": "2026-11-30T10:00:00Z", "salary_min": 38000, "salary_max": 42000}
+]}

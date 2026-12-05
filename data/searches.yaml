@@ -1,0 +1,26 @@
+# Keyword + location searches on job aggregators. Each source runs only when its free key
+# is set in .env (see docs/SETUP.md, "Optional search APIs"). Keep the lists short: they run on
+# every scheduled run (twice a day). Replace Springfield / Example State / ST with your area.
+
+adzuna:   # ADZUNA_APP_ID + ADZUNA_APP_KEY; free tier ~250 calls/day
+  - {what: "IT intern", where: "Springfield, ST", distance_km: 100}
+  - {what: "help desk intern", where: "Springfield, ST", distance_km: 100}
+  - {what: "network intern", where: "Example State", distance_km: 150}
+  - {what: "cybersecurity intern", where: "Example State", distance_km: 150}
+  - {what: "QA intern", where: "Example State", distance_km: 150}
+  - {what: "IT intern remote"}
+
+jsearch:  # JSEARCH_API_KEY; free tier 200 requests/month = at most 3 per run on a 2x/day timer
+  max_per_run: 3
+  queries:
+    - "IT intern Springfield ST"
+    - "help desk intern Example State"
+    - "network security intern remote"
+    - "QA tester intern remote"
+    - "AI data annotation intern remote"
+    - "IT support intern Capital City ST hybrid"
+
+usajobs:  # USAJOBS_API_KEY + USAJOBS_EMAIL
+  - {Keyword: "intern", HiringPath: "student", LocationName: "Example State"}
+  - {JobCategoryCode: "2210", HiringPath: "student"}            # IT Management series
+  - {Keyword: "information technology intern", RemoteIndicator: "True"}

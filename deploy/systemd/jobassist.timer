@@ -1,0 +1,13 @@
+[Unit]
+Description=Run the job search assistant twice a day
+
+[Timer]
+# 6:00 am (results ready when you wake up) and 8:15 pm local time; change to suit you
+OnCalendar=*-*-* 06:00:00 America/New_York
+OnCalendar=*-*-* 20:15:00 America/New_York
+# If the server was off at run time, run once when it comes back
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

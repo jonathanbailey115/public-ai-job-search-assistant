@@ -1,0 +1,41 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "f0e1d2c3-0001",
+      "title": "AI Data Annotation Specialist (Part-Time)",
+      "location": "Remote (US)",
+      "secondaryLocations": [],
+      "department": "Data Operations",
+      "team": "Evaluation",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "descriptionPlain": "Part-time, 15-20 hours per week. Review and label model outputs, write evaluation notes, and flag quality issues for our AI training data.",
+      "publishedAt": "2026-11-25T16:00:00.000+00:00",
+      "employmentType": "PartTime",
+      "jobUrl": "https://jobs.ashbyhq.com/exampleai/f0e1d2c3-0001",
+      "applyUrl": "https://jobs.ashbyhq.com/exampleai/f0e1d2c3-0001/application",
+      "compensation": {"compensationTierSummary": "$22 - $25 / hr"}
+    },
+    {
+      "id": "f0e1d2c3-0002",
+      "title": "Network Security Intern",
+      "location": "San Francisco, CA",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "descriptionPlain": "Summer 2027 internship (10 weeks). Monitor firewall alerts, help maintain VPN and network access controls.",
+      "publishedAt": "2026-11-20T16:00:00.000+00:00",
+      "employmentType": "Intern",
+      "jobUrl": "https://jobs.ashbyhq.com/exampleai/f0e1d2c3-0002"
+    },
+    {
+      "id": "f0e1d2c3-0003",
+      "title": "Hidden Role",
+      "location": "Remote",
+      "isListed": false,
+      "jobUrl": "https://jobs.ashbyhq.com/exampleai/f0e1d2c3-0003"
+    }
+  ]
+}

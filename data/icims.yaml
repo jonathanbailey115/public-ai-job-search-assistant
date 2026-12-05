@@ -1,0 +1,9 @@
+# iCIMS career portals to search on every run (public job search pages, read-only).
+#
+# slug = the portal name before ".icims.com", e.g. careers-acme for
+#   https://careers-acme.icims.com/jobs/1234/it-intern/job
+# Each portal is searched for intern, co-op, IT and help desk. Portals found in SimplifyJobs
+# links are learned automatically and searched for "intern" only, a few per run.
+
+icims: []
+  # - {slug: careers-acme, company: Acme Corp}

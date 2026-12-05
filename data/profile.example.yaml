@@ -1,0 +1,547 @@
+# SAMPLE master profile for a fictional person (Alex Example).
+#
+# Copy this file to data/profile.yaml and replace everything with your own true facts:
+#   cp data/profile.example.yaml data/profile.yaml
+#
+# This file is the ONLY source of truth for every resume the program writes.
+# Every fact has a stable id. Tailored bullets must cite the ids they come from,
+# and the fact checker rejects anything it cannot trace back to this file.
+#
+# Rules for editing:
+#   - Add facts only if they are true and you could explain them in an interview.
+#   - Never change an id once it is used; add a new one instead.
+#   - status: draft_needs_approval  -> never used in resumes until you set status: approved
+#   - needs_confirmation: true      -> never used in resumes until you remove the flag
+#   - tags decide which postings a fact is most relevant to.
+
+version: 1
+
+contact:
+  name: Alex Example
+  location: Springfield, ST
+  phone: "+1 202-555-0100"
+  email: alex@example.com
+  linkedin: alex-example
+  github: example
+
+education:
+  - id: edu.esu
+    institution: Example State University
+    degree: BS
+    area: Computer Science
+    location: Riverside, ST
+    end_date: 2027-05
+    end_note: Expected May 2027 (a Summer 2027 co-op may move completion to Summer 2027)
+    facts:
+      - id: edu.esu.gpa
+        text: "Cumulative GPA: 3.6"
+        tags: [it-support, networking, security, qa, ai, web, database, linux]
+      - id: edu.esu.coursework
+        text: >-
+          Relevant coursework: Software Engineering Studio, Data Structures and Algorithms,
+          Operating Systems, Computer Networks, Database Systems, Information Security
+        tags: [it-support, networking, security, qa, database, linux, web]
+      - id: edu.esu.coursework_networking
+        text: >-
+          Networking coursework: Network Fundamentals, Routing and Switching, Hardware and
+          Operating Systems Support, Wireless Networking, Network Security Lab (Spring 2027)
+        tags: [networking, security, it-support]
+      - id: edu.esu.coursework_security
+        text: >-
+          Security and systems coursework: Introduction to Cybersecurity, Network Security Lab,
+          Linux System Administration, Operating Systems
+        tags: [security, networking, it-support, linux]
+      - id: edu.esu.coursework_software
+        text: >-
+          Software coursework: Programming I and II (Java), Data Structures, Database Systems,
+          Web Development, Software Testing, Software Engineering Studio
+        tags: [qa, web, database, ai]
+      - id: edu.esu.net420
+        text: >-
+          NET 420 Network Security Lab: team network design in Cisco Packet Tracer and a
+          written design report
+        tags: [networking, security, teamwork]
+
+skills:
+  # Languages
+  # Java: used in the Programming I and II courses.
+  - {id: skill.java, name: Java, category: Languages, tags: [web, qa]}
+  - {id: skill.javascript, name: JavaScript, category: Languages, tags: [web, qa]}
+  - {id: skill.csharp, name: "C#", category: Languages, tags: [web, database, qa]}
+  - {id: skill.typescript, name: TypeScript, category: Languages, tags: [web, qa]}
+  - {id: skill.python, name: Python (basic), category: Languages, tags: [ai, it-support, qa]}
+  - {id: skill.sql, name: SQL, category: Languages, tags: [database, qa, it-support]}
+  - {id: skill.html, name: HTML, category: Languages, tags: [web]}
+  - {id: skill.css, name: CSS, category: Languages, tags: [web]}
+  # Databases
+  - {id: skill.mysql, name: MySQL/MariaDB, category: Databases, tags: [database, it-support]}
+  - {id: skill.dbdesign, name: Relational database design, category: Databases, tags: [database]}
+  # Desktop and web development
+  - {id: skill.winforms, name: "C# Windows Forms", category: Development, tags: [web]}
+  - {id: skill.tsx, name: TSX, category: Development, tags: [web]}
+  - {id: skill.components, name: Component-based frontend development, category: Development, tags: [web]}
+  - {id: skill.vite, name: Vite, category: Development, tags: [web]}
+  # React: the Recipe Planner is a React app
+  - {id: skill.react, name: React, category: Development, tags: [web, ai]}
+  # Tools
+  - {id: skill.git, name: Git, category: Tools, tags: [web, qa, it-support, linux]}
+  - {id: skill.github, name: GitHub, category: Tools, tags: [web, qa, it-support]}
+  # npm only: this sample person has used npm / Node.js tooling but has NOT written Node.js code, so there
+  # is deliberately no Node.js skill (the fact checker rejects Node.js claims).
+  - {id: skill.npm, name: npm, category: Tools, tags: [web]}
+  - {id: skill.tsc, name: TypeScript compiler, category: Tools, tags: [web]}
+  - {id: skill.xampp, name: XAMPP, category: Tools, tags: [database, web]}
+  - {id: skill.packettracer, name: Cisco Packet Tracer, category: Tools, tags: [networking, security]}
+  # AI tools
+  - {id: skill.claudeapi, name: Claude API, category: AI tools, tags: [ai]}
+  - {id: skill.claudecode, name: Claude Code (AI-assisted development), category: AI tools, tags: [ai]}
+  - {id: skill.cline, name: Cline (AI coding assistant in VS Code), category: AI tools, tags: [ai]}
+  - {id: skill.lmstudio, name: LM Studio (local LLMs), category: AI tools, tags: [ai]}
+  # Systems and infrastructure
+  - {id: skill.linux, name: Linux, category: Systems, tags: [linux, it-support, networking]}
+  - {id: skill.docker, name: Docker self-hosted service management, category: Systems, tags: [linux, it-support]}
+  - {id: skill.netconfig, name: "Introductory DNS, firewall, mail-server and remote-access configuration", category: Systems, tags: [networking, security, linux, it-support]}
+  - {id: skill.tailscale, name: Tailscale, category: Systems, tags: [networking, security, linux, it-support]}
+  # From informal tech support
+  - {id: skill.ipconfig, name: ipconfig / network troubleshooting, category: Systems, tags: [it-support, networking]}
+  - {id: skill.drivers, name: Windows driver installation and updates, category: Systems, tags: [it-support]}
+  # Practices
+  - {id: skill.paramsql, name: Parameterized SQL queries, category: Practices, tags: [database, security, qa]}
+  - {id: skill.validation, name: Input validation, category: Practices, tags: [qa, security]}
+  - {id: skill.debugging, name: Debugging, category: Practices, tags: [qa, it-support]}
+  - {id: skill.errors, name: Error handling, category: Practices, tags: [qa]}
+  - {id: skill.vcs, name: Version control, category: Practices, tags: [qa, web]}
+  - {id: skill.docs, name: Documentation, category: Practices, tags: [qa, it-support]}
+  - {id: skill.tsbuild, name: TypeScript production builds, category: Practices, tags: [web, qa]}
+
+projects:
+  # The job-search assistant itself, as a sample project.
+  # A public showcase repo is planned; url stays null until then.
+  - id: proj.jobassist
+    name: Job Search Assistant (Self-Hosted, AI-Powered)
+    technologies: [Python, FastAPI, React, TypeScript, Docker, Linux, SQLite, Claude API]
+    url: null
+    status: approved
+    tags: [ai, web, linux, qa, networking]
+    facts:
+      - id: proj.jobassist.b1
+        text: >-
+          Designed and deployed a self-hosted job-search assistant that uses the Claude API for
+          job scoring and resume tailoring (Python, FastAPI, React, Docker, Linux), built with
+          AI-assisted development.
+        tags: [ai, web, linux]
+      - id: proj.jobassist.b2
+        text: >-
+          Runs twice daily on a home Linux server, collecting roughly 18,000 postings per run from
+          Greenhouse, Lever, Ashby, Workday and iCIMS job boards and the JSearch API, then
+          filtering them by role, location, pay and co-op eligibility.
+        tags: [ai, linux, web]
+      - id: proj.jobassist.b3
+        text: >-
+          Built a fact-checking step that rejects resume bullets not traceable to verified profile
+          facts, so tailored resumes never add unsupported claims.
+        tags: [ai, qa]
+      - id: proj.jobassist.b4
+        text: >-
+          Serves a password-protected React dashboard reachable only over Tailscale, with Discord
+          notifications for new matches.
+        tags: [web, networking, linux]
+
+  - id: proj.planner
+    name: Recipe Planner - Meal Planning Web App
+    technologies: [React, TypeScript, TSX, CSS, HTML, Vite, GitHub]
+    url: https://github.com/example/example-project
+    status: approved
+    tags: [web, qa]
+    facts:
+      - id: proj.planner.b1
+        text: >-
+          Developed a React meal-planning app for home cooks with sections for recipes,
+          ingredients, weekly plans, shopping lists, nutrition notes, and a live preview.
+        tags: [web]
+      - id: proj.planner.b2
+        text: >-
+          Implemented a weekly planner that assigns recipes to days, scales servings, and merges
+          duplicate ingredients into a single shopping list.
+        tags: [web]
+      - id: proj.planner.b3
+        text: >-
+          Built ingredient validation that normalizes units, rejects invalid quantities, and keeps
+          user-entered substitutions when recipes are scaled.
+        tags: [web, qa]
+      - id: proj.planner.b4
+        text: >-
+          Created recipe import/export tools using JSON files so plans can be backed up and shared.
+        tags: [web]
+      - id: proj.planner.b5
+        text: >-
+          Implemented derived totals for servings, cost estimates, and prep time, and kept the
+          preview synchronized with changing plan state.
+        tags: [web, qa]
+      - id: proj.planner.b6
+        text: >-
+          Used GitHub to maintain public source code and development checkpoints; verified
+          milestones with TypeScript compilation and Vite production builds.
+        tags: [web, qa]
+      # Draft facts are never used on resumes until you change their status to approved.
+      - id: proj.planner.d1
+        status: draft_needs_approval
+        text: >-
+          Built the app in React with TypeScript and Vite across about 20 source files.
+        tags: [web]
+      - id: proj.planner.d2
+        status: draft_needs_approval
+        text: >-
+          Split the interface into separate React components for recipes, plans and lists.
+        tags: [web]
+
+  - id: proj.calendar
+    name: Club Event Scheduler (Team Course Project)
+    technologies: ["C#", Windows Forms, MySQL/MariaDB, MySql.Data]
+    status: approved
+    tags: [database, web, qa, teamwork]
+    facts:
+      - id: proj.calendar.b1
+        text: >-
+          Contributed to a desktop event scheduler for student clubs, built by a team of four with
+          C# Windows Forms and a MySQL/MariaDB database.
+        tags: [database, teamwork]
+      - id: proj.calendar.b2
+        text: >-
+          Wrote parameterized SQL queries that load a selected week's events, including club-wide
+          events and the signed-in member's own events.
+        tags: [database, security]
+      - id: proj.calendar.b3
+        text: >-
+          Added form validation for creating, editing and deleting events, with clear error
+          messages for missing dates or titles.
+        tags: [qa]
+      - id: proj.calendar.b4
+        text: >-
+          Implemented role-based permission checks so only club officers can edit or delete
+          club-wide (company-wide style) events.
+        tags: [security]
+      - id: proj.calendar.b5
+        text: >-
+          Used MySqlConnection and MySqlCommand to read and write event records.
+        tags: [database]
+      - id: proj.calendar.b6
+        text: >-
+          Added error handling around database calls and a sign-out step that clears the current
+          member's session.
+        tags: [qa, security]
+
+  - id: proj.hotel
+    name: Library Checkout System - Database Design (Team Class Project)
+    technologies: [SQL, Relational Database Design]
+    url: https://github.com/example/example-project
+    status: approved
+    tags: [database, teamwork]
+    facts:
+      - id: proj.hotel.b1
+        text: >-
+          Designed a normalized relational database schema for a library checkout system with
+          member, librarian, book copy and loan entities.
+        tags: [database]
+      - id: proj.hotel.b2
+        text: >-
+          Defined primary-key, foreign-key, unique and check constraints, including a rule that a
+          loan's due date falls after its checkout date.
+        tags: [database, qa]
+      - id: proj.hotel.b3
+        text: >-
+          Modeled one-to-many relationships between members, book copies and loans.
+        tags: [database]
+      - id: proj.hotel.b4
+        text: >-
+          Wrote SQL queries for member lookup, available-copy search, loan history, renewals and
+          overdue reports.
+        tags: [database]
+      - id: proj.hotel.b5
+        text: >-
+          Created sample records to test the relationships and queries.
+        tags: [database, qa]
+      - id: proj.hotel.b6
+        text: >-
+          Documented why member passwords are stored only as salted hashes.
+        tags: [security, database]
+
+  - id: proj.homelab
+    name: Linux Home Server and Self-Hosted Services
+    technologies: [Debian Linux, Docker, Tailscale, Networking]
+    status: approved
+    tags: [linux, it-support, networking, security]
+    facts:
+      - id: proj.homelab.b1
+        text: >-
+          Set up and manage a personal Linux server using Docker Compose to
+          host and manage self-hosted service instances.
+        tags: [linux, it-support]
+      - id: proj.homelab.b2
+        text: >-
+          Run and monitor Jellyfin, Nextcloud, Pi-hole and Home Assistant containers with Docker
+          Compose.
+        tags: [linux, it-support]
+      - id: proj.homelab.b3
+        text: >-
+          Explored Linux-based DNS, mail-server, firewall, remote-access, and networking
+          configuration concepts while troubleshooting home-server services.
+        tags: [linux, networking, security, it-support]
+      - id: proj.homelab.b4
+        text: >-
+          Configured Tailscale private networking so household members can reach the services
+          without exposing the server's public IP address.
+        tags: [networking, security, linux]
+      # No uptime percentages: none were given.
+      - id: proj.homelab.b5
+        text: >-
+          Host four self-hosted services (Jellyfin, Nextcloud, Pi-hole and Home Assistant) on a
+          personal Debian Linux server managed with Docker.
+        tags: [linux, it-support]
+      - id: proj.homelab.b6
+        text: >-
+          Support up to about 5 household users, who connect privately over Tailscale without
+          exposing the server's public IP.
+        tags: [networking, security, linux, it-support]
+
+  - id: proj.netdesign
+    name: Secure Network Design (NET 420 Team Project)
+    technologies: [Cisco Packet Tracer]
+    url: https://github.com/example/example-project
+    status: approved
+    tags: [networking, security, teamwork]
+    facts:
+      - id: proj.netdesign.b1
+        text: >-
+          Collaborated on a team network design for a small office in Cisco Packet Tracer for
+          NET 420 Network Security Lab, with a written design report.
+        tags: [networking, security, teamwork]
+      - id: proj.netdesign.b2
+        text: >-
+          Planned VLANs and the IP addressing scheme for the team's network design.
+        tags: [networking, security, it-support]
+
+experience:
+  - id: exp.grocer
+    company: FreshMart
+    position: Online Order Associate
+    location: Springfield, ST
+    start_date: 2026-06
+    end_date: present
+    tags: [customer-service, teamwork]
+    facts:
+      - id: exp.grocer.b1
+        text: >-
+          Pick items for customers' online grocery orders throughout the store and bring them to
+          the pickup area for fulfillment.
+        tags: [customer-service]
+      - id: exp.grocer.b2
+        text: >-
+          Stage order baskets for scheduled pickups, then de-stage and bag them as customers arrive.
+        tags: [customer-service, teamwork]
+      - id: exp.grocer.b3
+        text: >-
+          Deliver orders to customers' vehicles and help load them, providing friendly curbside
+          service.
+        tags: [customer-service]
+      - id: exp.grocer.b4
+        text: >-
+          Assist in-store shoppers with directions and questions, and radio other departments when
+          a customer needs specialized help.
+        tags: [customer-service, teamwork, it-support]
+      # These are store targets; the profile does not say they are met, so the
+      # checker rejects "meet"/"exceed" wording and any other number.
+      - id: exp.grocer.b5
+        text: >-
+          Fulfill 15–25 online orders per shift against store targets of 95% on-time pickup and
+          98% order accuracy.
+        tags: [customer-service, qa]
+
+  - id: exp.market
+    company: ESU Campus Bookstore
+    position: Cashier and Stock Associate
+    location: Riverside, ST
+    start_date: 2025-08
+    end_date: 2026-05
+    tags: [customer-service]
+    facts:
+      - id: exp.market.b1
+        text: >-
+          Helped students find textbooks and supplies during the busy start-of-term rush and
+          answered questions about rentals and buyback.
+        tags: [customer-service]
+      - id: exp.market.b2
+        text: >-
+          Looked up textbook orders and course reading lists in the store system for students.
+        tags: [customer-service]
+      - id: exp.market.b3
+        text: Processed payments accurately and operated the cash register during customer transactions.
+        tags: [customer-service]
+      - id: exp.market.b4
+        text: >-
+          Received shipments, shelved books by course number, and kept the sales floor
+          organized.
+        tags: [customer-service]
+
+  - id: exp.hardware
+    company: Springfield Hardware
+    position: Seasonal Sales Associate
+    location: Springfield, ST
+    start_date: 2024-06
+    end_date: 2024-08
+    tags: [customer-service, it-support]
+    facts:
+      - id: exp.hardware.b1
+        text: >-
+          Helped customers choose tools, paint and garden supplies and answered questions in
+          person and by phone.
+        tags: [customer-service, it-support]
+      - id: exp.hardware.b2
+        text: >-
+          Mixed paint to customer color codes and checked each order against the ticket.
+        tags: [customer-service, qa, it-support]
+      - id: exp.hardware.b3
+        text: >-
+          Processed returns and exchanges following store policy.
+        tags: [customer-service]
+      - id: exp.hardware.b4
+        text: >-
+          Restocked seasonal displays and labeled shelf prices.
+        tags: [customer-service]
+
+  - id: exp.diner
+    company: Main Street Diner
+    position: Server and Cashier
+    location: Springfield, ST
+    start_date: 2022-06
+    end_date: 2024-05
+    tags: [customer-service, teamwork]
+    facts:
+      - id: exp.diner.b1
+        text: >-
+          Processed 20+ transactions per shift, ensuring speed, accuracy, and high customer service
+          standards.
+        tags: [customer-service]
+      - id: exp.diner.b2
+        text: >-
+          Coordinated with team members in a high-volume environment to support accurate, timely
+          customer orders and maintain operational standards.
+        tags: [teamwork, customer-service]
+      - id: exp.diner.b3
+        text: >-
+          Trained new employees on company procedures and customer-service expectations.
+        tags: [teamwork, it-support]
+      - id: exp.diner.b4
+        text: Completed opening, closing, and inventory-restocking responsibilities.
+        tags: [teamwork]
+      - id: exp.diner.b5
+        text: >-
+          Followed food-safety and cash-handling procedures, including end-of-shift drawer
+          counts.
+        tags: [qa]
+
+# Technical support done informally for friends and family. No dates
+# were given, so none are shown. Rendered as its own "Technical Support Experience" section.
+support:
+  - id: sup.informal
+    name: "Informal Technical Support — Friends and Peers"
+    location: Springfield, ST
+    tags: [it-support, networking]
+    facts:
+      - id: sup.informal.b1
+        text: >-
+          Helped friends and family set up Tailscale for private networking and ran basic network
+          diagnostics.
+        tags: [it-support, networking]
+      - id: sup.informal.b2
+        text: >-
+          Fixed a family printer that kept dropping off the home network: found it was getting a
+          new address from DHCP, added a DHCP reservation on the router, and updated the printer
+          on each laptop.
+        tags: [it-support, networking]
+
+# Certifications. None are held yet. Items that are in progress are shown only as
+# "in progress" and only for the role families listed; the fact checker rejects any wording
+# that says or implies they are earned ("certified", "holds", "earned", "passed").
+certifications:
+  - id: cert.secplus
+    name: CompTIA Security+
+    status: in_progress  # preparing for the exam
+    display: "CompTIA Security+ — in progress"
+    families: [it-support, networking-security]
+
+# Internship-for-credit rules used to rate postings "likely / check / no". Replace the dates
+# and hours with your own program's rules, or delete the block if you don't need credit.
+co_op:
+  label: "Internship credit (INT 300)"  # shown on badges and in Discord
+  hours_needed: 240  # 3 credits x 80 hours of CS-related work
+  spring_term_ends: 2027-05-22  # last day of the spring term
+  earliest_start: 2027-06-01
+  summer_term_begins: 2027-06-01  # summer term starts
+  latest_good_start: 2027-07-15  # last start date that still leaves enough summer weeks
+  summer_ends: 2027-08-14  # approximate; confirm with your school
+
+# What you're looking for. The scorer (Claude) reads `preferences` word for word, so write it
+# plainly in the third person. The other keys drive the rule-based filters.
+# How the scorer and tailor should judge postings for you. Home city, nearby states and
+# drive times live in data/locations.yaml.
+search:
+  # Free text read by Claude when scoring each posting: who you are and what you want.
+  preferences: |
+    A computer science student at Example State University (expected May 2027) who lives in
+    Springfield, ST and works part-time. Looking for:
+    - A Summer 2027 internship that counts for course credit (INT 300): computer-science related
+      work, at least 240 hours, done during Summer 2027. Free from June 1, 2027; a start between
+      June 1 and about July 15, 2027 works. Anything that starts before May 22, 2027 is "no"
+      unless it is part-time and continues into summer ("check").
+    - Part-time CS-related work now (remote, Springfield or nearby), ideally continuing into
+      summer.
+    - Later: entry-level full-time roles.
+    Target fields, four EQUALLY weighted targets:
+      1. IT support / systems administration
+      2. networking / security
+      3. QA / testing
+      4. the AI industry (AI operations, data annotation and model evaluation, AI QA,
+         ML-adjacent support). Never mark a role down for being AI or data work.
+    Junior software development is acceptable but lower priority than these four.
+    Has a car. Locations: remote; on-site/hybrid within about a 60-minute drive of Springfield
+    is fine. Places 75-90 minutes away are acceptable ONLY for hybrid roles. For a 10-12 week
+    summer internship, will relocate only if the company provides housing or relocation help.
+    Prefers the home state and neighboring states (OH, IN, TN); a farther state needs strong
+    pay/benefits and housing support. Pay: prefers at least $19/hour, would take $17/hour only
+    with strong benefits; unpaid roles are not a fit.
+  # Coursework line to show on resumes for each kind of role (education fact ids).
+  coursework_by_field:
+    it-support: edu.esu.coursework_networking
+    networking-security: edu.esu.coursework_security
+    qa: edu.esu.coursework_software
+    ai: edu.esu.coursework_software
+    software: edu.esu.coursework_software
+  # Things you must never claim, even if a posting asks for them. `allowed` lists the only
+  # phrasings that may mention the term (e.g. tooling you used without writing code in it).
+  never_claim:
+    - pattern: "node\\s*\\.?\\s*js"
+      allowed: ["npm (Node.js tooling)"]
+      why: "has used npm / Node.js tooling but has not written Node.js code"
+
+# Answers the program reuses on application forms. Fill these in; null means
+# "ask me", and the program will never guess them.
+standard_answers:
+  work_authorization: "Authorized to work in the United States"
+  requires_sponsorship: false
+  us_citizen: true  # used for "US person" / export-control questions
+  security_clearance: "None currently held"
+  earliest_start_date: "2027-06-01"  # spring term ends May 22
+  reliable_transportation: true
+  relocate_for_summer_if_housing: >-
+    Yes, for a 10-12 week internship if the company provides housing or relocation help;
+    prefers Example State and neighboring states
+  long_commute: "Capital City / Lakeport area only for hybrid roles"
+  desired_pay: "$19/hour or more preferred; open to $17/hour with strong benefits"
+  pay_preferred_min_hourly: 19.0
+  pay_floor_hourly: 17.0
+  how_heard:  # filled in per posting from where it was found
+    default: "Company website"
+    handshake: "Handshake"
+    linkedin: "LinkedIn"
+    indeed: "Indeed"

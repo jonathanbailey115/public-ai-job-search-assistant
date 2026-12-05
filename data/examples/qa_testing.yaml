@@ -1,0 +1,30 @@
+# Reference resume: QA / software testing roles. Built only from Alex's profile facts.
+status: draft_for_review
+families: [qa]
+rationale: >-
+  QA hiring managers look for care with correctness: validation, error handling, constraints,
+  checking builds and catching edge cases. The event scheduler project (validation, permission checks,
+  error handling), the library schema (constraints, example records used to validate workflows)
+  and the TypeScript app (deduplication rules, derived calculations, compile/build checks) all
+  show that. Job bullets pick accuracy and procedure-following; the FreshMart pick-rate and
+  97% accuracy targets are stated as targets, never as met.
+education_fact_ids: [edu.esu.gpa, edu.esu.coursework_software]
+skills:
+  Languages: [skill.sql, skill.csharp, skill.typescript, skill.java, skill.javascript, skill.python]
+  Practices: [skill.validation, skill.errors, skill.debugging, skill.paramsql, skill.docs, skill.tsbuild]
+  Databases: [skill.mysql, skill.dbdesign]
+  Tools: [skill.git, skill.github, skill.xampp]
+  Systems: [skill.linux]
+projects:
+  - {entry_id: proj.calendar, fact_ids: [proj.calendar.b3, proj.calendar.b4, proj.calendar.b6, proj.calendar.b2]}
+  - {entry_id: proj.hotel, fact_ids: [proj.hotel.b2, proj.hotel.b5, proj.hotel.b1]}
+  - {entry_id: proj.planner, fact_ids: [proj.planner.b3, proj.planner.b5, proj.planner.b6]}
+# Optional: the friend's-PC troubleshooting shows a methodical diagnose-fix-verify
+# process. Kept to one bullet; if the page runs long it goes before a third project.
+support:
+  - {entry_id: sup.informal, fact_ids: [sup.informal.b2]}
+experience:
+  - {entry_id: exp.grocer, fact_ids: [exp.grocer.b5, exp.grocer.b2]}
+  - {entry_id: exp.market, fact_ids: [exp.market.b3]}
+  - {entry_id: exp.hardware, fact_ids: [exp.hardware.b2, exp.hardware.b3]}
+  - {entry_id: exp.diner, fact_ids: [exp.diner.b5]}

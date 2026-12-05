@@ -1,0 +1,31 @@
+{
+  "jobs": [
+    {
+      "id": 4011001,
+      "internal_job_id": 900001,
+      "title": "IT Support Intern - Summer 2027",
+      "updated_at": "2026-11-30T14:12:00-05:00",
+      "first_published": "2026-11-28T09:00:00-05:00",
+      "location": {"name": "Capital City, ST"},
+      "absolute_url": "https://job-boards.greenhouse.io/examplehealth/jobs/4011001",
+      "content": "&lt;p&gt;Join our IT team for a &lt;strong&gt;12-week&lt;/strong&gt; paid summer internship (June&amp;ndash;August 2027, 40 hours/week).&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Help desk ticket triage&lt;/li&gt;&lt;li&gt;Windows and Linux troubleshooting&lt;/li&gt;&lt;li&gt;Basic networking (DNS, DHCP)&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Pursuing a degree in Computer Science or IT.&lt;/p&gt;"
+    },
+    {
+      "id": 4011002,
+      "title": "Senior Site Reliability Engineer",
+      "updated_at": "2026-11-29T10:00:00Z",
+      "location": {"name": "Remote - US"},
+      "absolute_url": "https://job-boards.greenhouse.io/examplehealth/jobs/4011002",
+      "content": "&lt;p&gt;8+ years of experience running Kubernetes in production.&lt;/p&gt;"
+    },
+    {
+      "id": 4011003,
+      "title": "Marketing Intern",
+      "updated_at": "2026-11-29T10:00:00Z",
+      "location": {"name": "Springfield, ST"},
+      "absolute_url": "https://job-boards.greenhouse.io/examplehealth/jobs/4011003",
+      "content": "&lt;p&gt;Help our marketing team with social media campaigns this summer.&lt;/p&gt;"
+    }
+  ],
+  "meta": {"total": 3}
+}
