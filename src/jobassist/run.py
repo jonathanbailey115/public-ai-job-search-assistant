@@ -21,6 +21,7 @@ import os
 import re
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -323,7 +324,8 @@ def make_filters(settings: Settings, profile: Profile, commute):
 
     def filters_for(p: Posting):
         return apply_filters(p, max_age_days=settings.max_posting_age_days, commute=commute,
-                             pay_floor=floor, pay_preferred=preferred)
+                             pay_floor=floor, pay_preferred=preferred,
+                             blocked_hosts=settings.blocked_hosts)
     return filters_for
 
 
@@ -465,7 +467,11 @@ def posting_from_db(store: Store, key: str) -> Posting | None:
 
 def dashboard_overrides(settings: Settings, store: Store | None) -> Settings:
     try:
-        return apply_overrides(settings, store.get_settings()) if store else settings
+        if not store:
+            return settings
+        stored = store.get_settings()
+        blocked = tuple(h for h in (stored.get("blocked_hosts") or "").split() if h)
+        return replace(apply_overrides(settings, stored), blocked_hosts=blocked)
     except Exception:  # a missing or old database must never stop a run
         return settings
 
@@ -530,6 +536,9 @@ def run_pipeline(settings: Settings, *, dry_run: bool = False, fixtures: Path | 
     ai = AI(settings, profile, budget, will_call_claude, claude_client, on_auth_failed)
     scorer = ai.scorer
     filters_for = make_filters(settings, profile, commute)
+    swept = store.skip_postings_on_hosts(settings.blocked_hosts)
+    if swept:
+        log.info("skipped %d listed jobs on blocked sites", len(swept))
 
     def record_filtered(p: Posting, f) -> None:
         store.add_score(p.key, kept=0, filter_reasons=f.reasons, job_type=f.job_type,

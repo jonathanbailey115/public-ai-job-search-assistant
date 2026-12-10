@@ -41,6 +41,11 @@ from .auth import (
 )
 from .tasks import Tasks
 
+# Never block a whole job board because of one bad posting on it.
+_SHARED_JOB_HOSTS = {"job-boards.greenhouse.io", "boards.greenhouse.io", "jobs.lever.co",
+                     "jobs.ashbyhq.com", "linkedin.com", "indeed.com", "app.joinhandshake.com",
+                     "myworkdayjobs.com", "icims.com", "smartrecruiters.com"}
+
 STATUSES = ["new", "prepared", "applied", "assessment", "interviewing", "offer", "rejected",
             "skipped"]
 
@@ -584,10 +589,22 @@ def create_app(settings: Settings, *, static_dir: Path | None = None,
 
     @app.post("/api/jobs/{key}/skip")
     def skip(key: str, body: dict = Body(default={}), s: dict = auth):
-        posting_or_404(key)
+        row = posting_or_404(key)
         reason = (str(body.get("reason") or "").strip() or None)
         store.set_status(key, "skipped", reason)
-        return {"ok": True, "status": "skipped"}
+        blocked = None
+        if body.get("block_site"):
+            from ..filters import host_of
+
+            blocked = host_of(row["url"])
+            hosts = (store.get_settings().get("blocked_hosts") or "").split()
+            if blocked and blocked not in hosts and blocked not in _SHARED_JOB_HOSTS:
+                store.put_setting("blocked_hosts", " ".join([*hosts, blocked]))
+            elif not blocked or blocked in _SHARED_JOB_HOSTS:
+                blocked = None
+            if blocked:
+                store.skip_postings_on_hosts((blocked,))
+        return {"ok": True, "status": "skipped", "blocked": blocked}
 
     @app.put("/api/jobs/{key}/edits")
     def edits(key: str, body: dict = Body(...), s: dict = auth):

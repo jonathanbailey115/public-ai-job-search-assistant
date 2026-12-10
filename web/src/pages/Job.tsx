@@ -286,7 +286,10 @@ function ApproveModal({ job, onClose, onDone, toast }: { job: JobT; onClose: () 
 
 function SkipModal({ job, onClose, onDone, toast }: { job: JobT; onClose: () => void; onDone: () => void; toast: (m: string, bad?: boolean) => void }) {
   const [reason, setReason] = useState("");
-  const quick = ["Too far / no housing", "Pay too low", "Not my field", "Requires experience I don't have", "Already applied elsewhere"];
+  const SCAM = "Scam or pay-to-apply";
+  const quick = ["Too far / no housing", "Pay too low", "Not my field", "Requires experience I don't have", "Already applied elsewhere", SCAM];
+  let site = "";
+  try { site = new URL(job.url).hostname.replace(/^www\./, ""); } catch { /* bad URL */ }
   return (
     <Modal title="Skip this job?" onClose={onClose}>
       <p className="muted">It leaves your queue and won't get a resume again. The reason helps you spot patterns later.</p>
@@ -294,9 +297,12 @@ function SkipModal({ job, onClose, onDone, toast }: { job: JobT; onClose: () => 
         {quick.map((q) => <button key={q} className={`btn small ${reason === q ? "primary" : ""}`} onClick={() => setReason(q)}>{q}</button>)}
       </div>
       <input style={{ width: "100%" }} placeholder="or type a reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
+      {reason === SCAM && site && (
+        <div className="callout warn"><span>Jobs from <strong>{site}</strong> will be filtered out of future runs. Never pay to apply for a job.</span></div>
+      )}
       <div className="actions">
         <button className="btn danger-solid" onClick={async () => {
-          try { await api.post(`/api/jobs/${job.key}/skip`, { reason }); onDone(); }
+          try { await api.post(`/api/jobs/${job.key}/skip`, { reason, block_site: reason === SCAM }); onDone(); }
           catch (e) { toast((e as Error).message, true); }
         }}>Skip job</button>
         <button className="btn ghost" onClick={onClose}>Cancel</button>

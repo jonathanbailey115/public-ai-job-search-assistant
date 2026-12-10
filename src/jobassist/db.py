@@ -411,6 +411,28 @@ class Store:
             c.execute(insert(events).values(posting_key=key, ts=now(), status=status,
                                             note=note))
 
+    def skip_postings_on_hosts(self, hosts) -> list[str]:
+        """Mark open postings whose link is on a blocked site as skipped. Returns their keys.
+
+        Jobs the user already applied to or moved past "prepared" are left alone."""
+        from .filters import blocked_host
+
+        hosts = tuple(h for h in hosts if h)
+        with self.engine.connect() as c:
+            rows = c.execute(select(postings.c.key, postings.c.url, applications.c.status)
+                             .select_from(postings.outerjoin(
+                                 applications, applications.c.posting_key == postings.c.key))
+                             ).all()
+        keys = []
+        for key, url, status in rows:
+            if status not in (None, "new", "prepared"):
+                continue
+            site = blocked_host(url, hosts)
+            if site:
+                self.set_status(key, "skipped", f"blocked site ({site}): pay-to-apply or scam")
+                keys.append(key)
+        return keys
+
     def update_application(self, key: str, **values) -> None:
         self.ensure_application(key)
         values = {k: (json.dumps(v) if isinstance(v, (list, dict)) else v)

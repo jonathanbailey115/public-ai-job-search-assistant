@@ -80,6 +80,7 @@ class Settings:
     # Applying (Phase 4): server auto-submit stays off unless APPLY_AUTOSUBMIT=1
     apply_autosubmit: bool = False
     apply_max_per_day: int = 10
+    blocked_hosts: tuple[str, ...] = ()  # set from the dashboard (skip as scam)
 
     @property
     def has_api_key(self) -> bool:

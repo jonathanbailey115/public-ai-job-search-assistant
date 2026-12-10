@@ -331,3 +331,31 @@ def test_card_relabels_remote_title(client, seeded):
     card = next(c for c in client.get("/api/matches").json()["items"] if c["key"] == p.key)
     assert card["location_class"] == "remote" and card["needs_housing"] is False
     assert card["hybrid_option"] is True
+
+
+def test_skip_as_scam_blocks_the_site(client, seeded):
+    from jobassist.run import dashboard_overrides
+
+    s, store, summary = seeded
+    csrf = login(client)
+    key = summary.matches[0].key
+    from sqlalchemy import update
+
+    from jobassist.db import postings
+    with store.engine.begin() as c:
+        c.execute(update(postings).where(postings.c.key == key)
+                  .values(url="https://writerjobusa.example-scam.com/qa-intern/"))
+        other = summary.matches[1].key
+        c.execute(update(postings).where(postings.c.key == other)
+                  .values(url="https://writerjobusa.example-scam.com/another/"))
+    r = client.post(f"/api/jobs/{key}/skip", headers={"X-CSRF-Token": csrf},
+                    json={"reason": "Scam or pay-to-apply", "block_site": True})
+    assert r.json()["blocked"] == "writerjobusa.example-scam.com"
+    assert dashboard_overrides(s, store).blocked_hosts == ("writerjobusa.example-scam.com",)
+    from sqlalchemy import select
+
+    from jobassist.db import applications
+    with store.engine.connect() as c:
+        st = c.execute(select(applications.c.status)
+                       .where(applications.c.posting_key == other)).scalar()
+    assert st == "skipped"

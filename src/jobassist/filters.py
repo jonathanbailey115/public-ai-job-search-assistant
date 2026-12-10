@@ -304,7 +304,8 @@ def posting_age_days(p: Posting, today: datetime | None = None) -> int | None:
 
 def apply_filters(p: Posting, max_age_days: int = 30, today: datetime | None = None,
                   commute: CommuteRules = DEFAULT_COMMUTE, pay_floor: float = 15.0,
-                  pay_preferred: float = 16.0) -> FilterResult:
+                  pay_preferred: float = 16.0,
+                  blocked_hosts: tuple[str, ...] = ()) -> FilterResult:
     reasons: list[str] = []
     job_type = classify_job_type(p)
     role = classify_role(p)
@@ -384,6 +385,18 @@ def apply_filters(p: Posting, max_age_days: int = 30, today: datetime | None = N
         keep = False
         reasons.append(f"posted {age} days ago")
 
+    site = blocked_host(p.url, blocked_hosts)
+    if site:
+        keep = False
+        reasons.append(f"blocked site ({site}): pay-to-apply or scam")
+    elif _PAY_TO_APPLY.search(p.description or ""):
+        keep = False
+        reasons.append("asks you to pay to apply")
+    elif reposter_text(p.description or ""):
+        keep = False
+        reasons.append("repost site (ad wall, apply button leads off-site): find the job on "
+                       "the company's own careers page instead")
+
     if suspicious_url(p.url):
         reasons.append("the application link looks like a test or demo site: check the job is "
                        "on the company's own careers page before sending personal details")
@@ -399,6 +412,32 @@ _SUSPICIOUS_HOST = re.compile(r"(^|[.\-])(test|demo|sandbox|staging|qa|dev)\d*([
                               r"(test|demo|sandbox)\d{2,}", re.I)
 
 
+# Sites that charge to apply or wrap real jobs in paid "job app testing" funnels, and
+# WordPress test sites that redirect to them. More are added from the dashboard when the user skips
+# a job as "Scam or pay-to-apply" (app_settings "blocked_hosts").
+BLOCKED_HOSTS = ("handpickedjobs.com", "wpcomstaging.com", "theelitejob.com",
+                 "writerjobusa.com")
+_PAY_TO_APPLY = re.compile(r"application fee|registration fee|processing fee|pay (?:a |the )?"
+                           r"(?:small |one-time )?fee to (?:apply|start|join)|membership fee "
+                           r"to apply|purchase (?:a |our )?(?:training|starter) kit", re.I)
+
+
+def host_of(url: str) -> str:
+    from urllib.parse import urlparse
+
+    return (urlparse(url or "").hostname or "").lower().removeprefix("www.")
+
+
+def blocked_host(url: str, extra: tuple[str, ...] | list[str] = ()) -> str | None:
+    """The blocked domain this URL is on (itself or a subdomain), or None."""
+    host = host_of(url)
+    for b in (*BLOCKED_HOSTS, *extra):
+        b = b.strip().lower().removeprefix("www.")
+        if b and (host == b or host.endswith("." + b)):
+            return b
+    return None
+
+
 def suspicious_url(url: str) -> bool:
     """Apply links on a host like csptest2025.applytojob.com or demo-co.example.com."""
     from urllib.parse import urlparse
@@ -406,6 +445,18 @@ def suspicious_url(url: str) -> bool:
     host = urlparse(url or "").hostname or ""
     first = host.split(".")[0] if host.count(".") >= 2 else ""
     return bool(first and _SUSPICIOUS_HOST.search(first))
+
+
+# Repost sites copy jobs behind ad walls and "Read Full Description and Apply" buttons that
+# lead to sign-up or paid funnels. Their pages carry a recognisable boilerplate.
+_REPOSTER = re.compile(r"read (?:the )?full description and apply|we offer a free job service|"
+                       r"consolidating (?:job )?opportunities from various sources|"
+                       r"scammers have been requesting payments|"
+                       r"do not send any money for (?:job )?applications", re.I)
+
+
+def reposter_text(text: str) -> bool:
+    return bool(_REPOSTER.search(text or ""))
 
 
 # ------------------------------------------------------------- co-op check

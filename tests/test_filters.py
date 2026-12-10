@@ -380,3 +380,27 @@ def test_hybrid_cloud_is_not_a_hybrid_option():
     assert remote_signals(p) == (True, False)
     p = P("Remote IT Intern", location="", description="Hybrid schedule available near Austin.")
     assert remote_signals(p) == (True, True)
+
+
+def test_pay_to_apply_sites_are_dropped():
+    p = P("Entry Level QA Engineering Intern (Remote)").model_copy(
+        update={"url": "https://writerjobusa.wpcomstaging.com/entry-level-quality-assurance-intern/"})
+    f = apply_filters(p, today=TODAY)
+    assert f.keep is False and any("pay-to-apply" in r for r in f.reasons)
+    p2 = P("QA Intern (Remote)", description="To get started, pay a one-time fee to apply.")
+    assert apply_filters(p2, today=TODAY).keep is False
+    p3 = P("QA Intern (Remote)").model_copy(update={"url": "https://bad.example.net/qa"})
+    assert apply_filters(p3, today=TODAY, blocked_hosts=("example.net",)).keep is False
+
+
+def test_repost_sites_are_dropped():
+    elite = P("Remote QA / Software Testing Intern (No Experience Required)").model_copy(
+        update={"url": "https://www.theelitejob.com/job/19409/remote-qa-software-testing-intern"})
+    assert apply_filters(elite, today=TODAY).keep is False
+    copied = P("QA Intern (Remote)", description=(
+        "Attention Job Seekers. We offer a free job service by consolidating opportunities "
+        "from various sources on our website. Read Full Description and Apply"))
+    f = apply_filters(copied, today=TODAY)
+    assert f.keep is False and any("repost site" in r for r in f.reasons)
+    real = P("QA Intern (Remote)", description="Test our mobile app. No fee. Apply on Greenhouse.")
+    assert apply_filters(real, today=TODAY).keep is True
