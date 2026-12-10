@@ -41,6 +41,9 @@ class AskError(Exception):
         self.status = status
 
 
+_HOW_HEARD = re.compile(r"how (?:did )?you (?:hear|find|learn|come across)|where did you "
+                        r"(?:hear|find|learn|see)|referral source|^source\??$", re.I)
+
 ASK_RULES = """
 ASKING RULES (one pasted question about one job)
 - Answer only the question asked, ready to paste into the application form.
@@ -184,6 +187,19 @@ def ask_question(store: Store, settings: Settings, profile: Profile, key: str,
     posting = store.get_posting(key)
     if posting is None:
         raise AskError("No such job.", 404)
+
+    if len(q) <= 120 and _HOW_HEARD.search(q):
+        # Where the posting came from is known (its source), so no Claude call is needed.
+        from types import SimpleNamespace
+
+        from .filters import how_heard
+
+        text = how_heard(SimpleNamespace(source=posting.get("source") or ""),
+                         profile.standard_answers)
+        aid = store.add_ask(posting_key=key, question=q, char_limit=limit, answer=text,
+                            sources=["posting source"], flags=[], reused=False,
+                            status="draft", cost=0.0, device=device)
+        return ask_view(store.get_ask(aid))
 
     if not fresh:
         prior = store.library().get(norm_question(q))

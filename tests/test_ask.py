@@ -348,3 +348,11 @@ def test_extension_version_matches_manifest():
 
     manifest = _json.loads((ROOT / "tools" / "browser_helper" / "manifest.json").read_text())
     assert manifest["version"] == EXTENSION_VERSION
+
+
+def test_how_did_you_hear_answers_from_the_posting_source(ctx):
+    st, store, profile, key = ctx
+    claude, client = fake_claude(answer("should not be used"))
+    r = ask_question(store, st, profile, key, "How did you hear about this job?", claude=claude)
+    assert len(client.messages.calls) == 0
+    assert r["answer"] and r["cannot_answer"] in (None, "") and r["status"] == "draft"
