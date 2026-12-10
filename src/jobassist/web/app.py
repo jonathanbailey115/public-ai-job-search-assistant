@@ -309,6 +309,7 @@ def create_app(settings: Settings, *, static_dir: Path | None = None,
             "pay_min_hourly": details.get("pay_min_hourly"),
             "pay_max_hourly": details.get("pay_max_hourly"),
             "pay_note": details.get("pay_note"),
+            "verify": details.get("verify"),
             "status": app_row.get("status") or "new",
             "has_resume": bool(safe_file(app_row.get("resume_path"))),
             "has_cover_letter": bool(app_row.get("cover_letter_text")),
@@ -605,6 +606,23 @@ def create_app(settings: Settings, *, static_dir: Path | None = None,
             if blocked:
                 store.skip_postings_on_hosts((blocked,))
         return {"ok": True, "status": "skipped", "blocked": blocked}
+
+    @app.post("/api/jobs/{key}/verify")
+    def verify_job(key: str, s: dict = auth):
+        """Check again now, with the company-board and website-age lookups."""
+        from ..collectors.base import Fetcher
+        from ..run import dashboard_overrides
+        from ..verify import Net, verify
+
+        row = posting_or_404(key)
+        eff = dashboard_overrides(settings, store)
+        fetcher = Fetcher(eff.http_delay_seconds)
+        try:
+            v = verify(as_posting(row), Net(fetcher, store, 10), eff.blocked_hosts)
+        finally:
+            fetcher.close()
+        store.set_verify(key, v.to_dict())
+        return v.to_dict()
 
     @app.put("/api/jobs/{key}/edits")
     def edits(key: str, body: dict = Body(...), s: dict = auth):

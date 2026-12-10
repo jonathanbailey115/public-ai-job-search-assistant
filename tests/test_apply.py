@@ -490,7 +490,8 @@ def test_add_job_by_hand(api):
     assert store.get_application(key)["status"] == "applied"
     job = c.get(f"/api/jobs/{key}").json()  # works before it has a score
     assert job["score"] is None and job["company"] == "Example Safety Labs"
-    assert cmd_add_job(s, key, use_ai=False) == 0
+    assert cmd_add_job(s, key, use_ai=False, verify_online=False) == 0
     job = c.get(f"/api/jobs/{key}").json()
     assert job["score"] is not None and job["status"] == "applied"
+    assert job["verify"]["level"] in ("real", "check", "fake")
     assert any(m["key"] == key for m in c.get("/api/matches").json()["items"])

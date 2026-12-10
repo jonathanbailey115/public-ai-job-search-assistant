@@ -23,6 +23,10 @@ Nothing is ever submitted without your approval.
 - **Tailors** a one-page resume for every 4-5 match with Claude Sonnet, using only facts from
   `data/profile.yaml`, plus a cover letter, and renders PDFs with RenderCV (Typst), or a
   built-in template.
+- **Verify** checks that each job is real before it costs you time or Claude money: links to
+  the company's own hiring system or board count as real; fees, check or equipment schemes,
+  chat-app interviews, blocked scam/repost sites and newly registered websites mark a job
+  as likely fake, and it's hidden with the reasons.
 - **Detects remote jobs** from the title and the description ("fully remote", "remote or
   hybrid"), not just the location line, and ignores negations and "hybrid cloud".
 - **Fact-checks** every bullet and cover-letter paragraph (see below).

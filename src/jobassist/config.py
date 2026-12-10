@@ -81,6 +81,8 @@ class Settings:
     apply_autosubmit: bool = False
     apply_max_per_day: int = 10
     blocked_hosts: tuple[str, ...] = ()  # set from the dashboard (skip as scam)
+    verify_max_lookups: int = 60  # Verify: company-board and domain-age lookups per run
+    verify_backfill_per_run: int = 30  # Verify: older listings checked per run
 
     @property
     def has_api_key(self) -> bool:

@@ -7,6 +7,13 @@ export type Status =
   | "rejected"
   | "skipped";
 
+export interface Verify {
+  level: "real" | "check" | "fake";
+  reasons: string[];
+  good: string[];
+  checked_at: string;
+}
+
 export interface Card {
   key: string;
   company: string;
@@ -30,6 +37,7 @@ export interface Card {
   pay_min_hourly: number | null;
   pay_max_hourly: number | null;
   pay_note: string | null;
+  verify?: Verify | null;
   status: Status;
   has_resume: boolean;
   has_cover_letter: boolean;

@@ -83,6 +83,7 @@ from .render import output_dir_for, render_one_page, slugify
 from .runlock import Busy, run_lock
 from .scoring import ClaudeScorer, heuristic_score
 from .tailor import ClaudeTailor, ensure_all_jobs, heuristic_tailor
+from .verify import Net, verify
 
 log = logging.getLogger("jobassist")
 
@@ -316,6 +317,31 @@ def filter_details(f) -> dict:
         "pay_max_hourly", "pay_note")}
 
 
+def posting_from_row(row: dict) -> Posting:
+    return Posting(source=row["source"], company=row["company"], title=row["title"],
+                   url=row["url"], location=row.get("location") or "",
+                   description=row.get("description") or "")
+
+
+def verify_backlog(store: Store, settings: Settings, net, summary=None) -> int:
+    """Verify listings kept before Verify existed (or never checked). Likely fakes are
+    skipped with the reasons as the note. Returns how many were skipped."""
+    hidden = 0
+    for key in store.unverified_open(settings.verify_backfill_per_run):
+        row = store.get_posting(key)
+        if row is None:
+            continue
+        v = verify(posting_from_row(row), net, settings.blocked_hosts)
+        store.set_verify(key, v.to_dict())
+        if v.level == "fake":
+            store.set_status(key, "skipped", "Verify: likely fake (" + "; ".join(v.reasons)
+                             + ")")
+            hidden += 1
+    if summary is not None:
+        summary.likely_fake += hidden
+    return hidden
+
+
 def make_filters(settings: Settings, profile: Profile, commute):
     answers = profile.standard_answers
     floor = settings.pay_floor_hourly or float(answers.get("pay_floor_hourly") or 15.0)
@@ -539,6 +565,22 @@ def run_pipeline(settings: Settings, *, dry_run: bool = False, fixtures: Path | 
     swept = store.skip_postings_on_hosts(settings.blocked_hosts)
     if swept:
         log.info("skipped %d listed jobs on blocked sites", len(swept))
+    verify_fetcher = None if fixtures else Fetcher(settings.http_delay_seconds)
+    net = Net(verify_fetcher, store, settings.verify_max_lookups) if verify_fetcher else None
+    verdicts: dict[str, dict] = {}
+
+    def check_real(p: Posting, f) -> bool:
+        """Verify the job; a likely fake is recorded as filtered out. True to keep it."""
+        v = verify(p, net, settings.blocked_hosts)
+        verdicts[p.key] = v.to_dict()
+        if v.level != "fake":
+            return True
+        summary.likely_fake += 1
+        f.reasons.append("Verify: likely fake (" + "; ".join(v.reasons) + ")")
+        f.keep = False
+        record_filtered(p, f)
+        store.set_verify(p.key, v.to_dict())
+        return False
 
     def record_filtered(p: Posting, f) -> None:
         store.add_score(p.key, kept=0, filter_reasons=f.reasons, job_type=f.job_type,
@@ -579,6 +621,8 @@ def run_pipeline(settings: Settings, *, dry_run: bool = False, fixtures: Path | 
                 if not f.keep:
                     record_filtered(p, f)
                     continue
+            if not check_real(p, f):
+                continue
             coop = co_op_check(p, f, rules)
             candidates.append((p, f, coop, heuristic_score(p, f, coop, profile),
                                enriched or not is_thin(p)))
@@ -590,6 +634,11 @@ def run_pipeline(settings: Settings, *, dry_run: bool = False, fixtures: Path | 
                 summary.errors.append(f"...and {len(errs) - 15} more enrichment errors")
             enricher.fetcher.close()
     summary.enrich = enricher.stats
+    try:
+        verify_backlog(store, settings, net, summary)
+    finally:
+        if verify_fetcher is not None:
+            verify_fetcher.close()
     summary.kept = len(candidates)
     for c in candidates:
         fam = c[1].role_family
@@ -629,7 +678,8 @@ def run_pipeline(settings: Settings, *, dry_run: bool = False, fixtures: Path | 
                         reason=result.reason, strengths=result.strengths, gaps=result.gaps,
                         co_op=result.co_op,
                         co_op_reason=result.co_op_reason, model=result.model,
-                        rules_version=RULES_VERSION, details=filter_details(f))
+                        rules_version=RULES_VERSION,
+                        details={**filter_details(f), "verify": verdicts.get(p.key)})
         scored.append((p, f, coop, result))
 
     # Score spread of Claude's scores this run (keyword-only scores are not counted)
@@ -849,7 +899,7 @@ def cmd_apply_kit(settings: Settings, key: str, use_ai: bool) -> int:
     return 0
 
 
-def cmd_add_job(settings: Settings, key: str, use_ai: bool) -> int:
+def cmd_add_job(settings: Settings, key: str, use_ai: bool, verify_online: bool = True) -> int:
     """Score a job you added by hand (dashboard "Add a job"). It is kept whatever the
     filters say, since you chose it: their notes are shown on the job page instead."""
     settings, store, profile, p, f, _result, budget = _one_posting(settings, key)
@@ -878,6 +928,16 @@ def cmd_add_job(settings: Settings, key: str, use_ai: bool) -> int:
                     co_op=result.co_op, co_op_reason=result.co_op_reason, model=result.model,
                     rules_version=RULES_VERSION, details=filter_details(f))
     store.ensure_application(p.key)
+    try:  # Verify the added job too (shown on its page; never hides a job the user added)
+        vf = Fetcher(settings.http_delay_seconds) if verify_online else None
+        try:
+            net = Net(vf, store, 10) if vf else None
+            store.set_verify(p.key, verify(p, net, settings.blocked_hosts).to_dict())
+        finally:
+            if vf:
+                vf.close()
+    except Exception:
+        log.exception("verify failed")
     print(f"Added {p.company} - {p.title}: {result.score}/5 ({result.model}). "
           f"Claude cost ${budget.spent:.3f}")
     return 0

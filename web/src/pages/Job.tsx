@@ -4,7 +4,7 @@ import {
   TriangleAlert, X,
 } from "lucide-react";
 import { api } from "../api";
-import { CoopBadge, CopyButton, JobMeta, Loading, Modal, PdfPreview, RunStatus, ScoreBox, StatusBadge } from "../components/ui";
+import { CoopBadge, CopyButton, JobMeta, Loading, Modal, PdfPreview, RunStatus, ScoreBox, StatusBadge, VerifyBadge } from "../components/ui";
 import { FAMILY, dateTime, pay, place } from "../format";
 import { useData, useTask } from "../hooks";
 import { go } from "../router";
@@ -112,6 +112,7 @@ export default function Job({ jobKey, toast }: { jobKey: string; toast: (m: stri
         </section>
 
         <div className="side-col">
+          <VerifyPanel job={job} onDone={reload} toast={toast} />
           <section className="panel">
             <div className="panel-head"><h2>Why it matched</h2></div>
             <div className="panel-body">
@@ -359,6 +360,36 @@ function KeywordsTab({ report }: { report: KeywordReport | null }) {
 const ENTRY_NAMES: Record<string, string> = { exp: "Work", proj: "Project", edu: "Education", support: "Support" };
 
 /** Fact-check notes as readable cards: what changed, where, and why. */
+function VerifyPanel({ job, onDone, toast }: { job: JobT; onDone: () => void; toast: (m: string, bad?: boolean) => void }) {
+  const [busy, setBusy] = useState(false);
+  const v = job.verify;
+  async function check() {
+    setBusy(true);
+    try { await api.post(`/api/jobs/${job.key}/verify`); onDone(); }
+    catch (e) { toast(e instanceof Error ? e.message : String(e), true); }
+    finally { setBusy(false); }
+  }
+  return (
+    <section className="panel">
+      <div className="panel-head"><h2>Is it real?</h2><VerifyBadge v={v} /></div>
+      <div className="panel-body verify">
+        {!v && <p className="muted small">Not checked yet.</p>}
+        {v?.level === "fake" && (
+          <div className="callout bad"><TriangleAlert size={16} /><span>Strong scam signs. Don't send personal details or money. Skip it as "Scam or pay-to-apply".</span></div>
+        )}
+        {v && v.reasons.length > 0 && (
+          <ul className="verify-list">{v.reasons.map((r) => <li key={r} className={v.level === "fake" ? "bad" : "warn"}><TriangleAlert size={14} />{r}</li>)}</ul>
+        )}
+        {v && v.good.length > 0 && (
+          <ul className="verify-list">{v.good.map((g) => <li key={g} className="good"><CircleCheck size={14} />{g}</li>)}</ul>
+        )}
+        <p className="faint small">No check can prove a job is real. Before sending your details, make sure the job is on the company's own careers page.</p>
+        <button className="btn small" onClick={check} disabled={busy}><RotateCw size={14} />{busy ? "Checking…" : v ? "Check again" : "Check now"}</button>
+      </div>
+    </section>
+  );
+}
+
 function FactCheckTab({ job }: { job: JobT }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>

@@ -404,3 +404,10 @@ td .subj { color: var(--text); font-weight: 500; }
   .ask-item-q { flex-basis: 100%; order: 3; }
 }
 .ask-controls > .faint { line-height: 36px; }
+
+.verify { display: flex; flex-direction: column; gap: 10px; }
+.verify-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 18px; }
+.verify-list li { display: flex; gap: 8px; align-items: flex-start; color: var(--text); }
+.verify-list li svg { flex: none; margin-top: 2px; }
+.verify-list li.good svg { color: var(--good); } .verify-list li.warn svg { color: var(--warn); } .verify-list li.bad svg { color: var(--bad); }
+.panel-head .badge { margin-left: auto; }

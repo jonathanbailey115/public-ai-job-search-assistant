@@ -350,6 +350,45 @@ class Store:
         with self.engine.begin() as c:
             c.execute(insert(scores).values(posting_key=key, created=now(), **values))
 
+    def set_verify(self, key: str, verdict: dict) -> None:
+        """Store a Verify result in the posting's latest score details."""
+        with self.engine.begin() as c:
+            row = c.execute(select(scores.c.id, scores.c.details)
+                            .where(scores.c.posting_key == key)
+                            .order_by(scores.c.id.desc()).limit(1)).first()
+            if row is None:
+                return
+            try:
+                details = json.loads(row.details or "{}") or {}
+            except ValueError:
+                details = {}
+            details["verify"] = verdict
+            c.execute(update(scores).where(scores.c.id == row.id)
+                      .values(details=json.dumps(details)))
+
+    def unverified_open(self, limit: int = 30) -> list[str]:
+        """Kept postings never verified that the user hasn't acted on, best score first."""
+        latest = (select(scores.c.posting_key, func.max(scores.c.id).label("id"))
+                  .group_by(scores.c.posting_key).subquery())
+        with self.engine.begin() as c:
+            rows = c.execute(
+                select(scores.c.posting_key, scores.c.details, scores.c.score,
+                       applications.c.status)
+                .join(latest, latest.c.id == scores.c.id)
+                .outerjoin(applications, applications.c.posting_key == scores.c.posting_key)
+                .where(scores.c.kept == 1)).all()
+        out = []
+        for key, details, score, status in rows:
+            if status not in (None, "new", "prepared"):
+                continue
+            try:
+                if (json.loads(details or "{}") or {}).get("verify"):
+                    continue
+            except ValueError:
+                pass
+            out.append((-(score or 0), key))
+        return [k for _s, k in sorted(out)[:limit]]
+
     def latest_score(self, key: str, rules_version: int) -> dict | None:
         """Most recent score row for a posting under the given rules version."""
         with self.engine.begin() as c:

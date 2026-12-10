@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { FileText, Mail, Plus, Search, X } from "lucide-react";
 import { api } from "../api";
-import { CoopBadge, HousingBadge, Loading, Modal, ScoreBox, StatusBadge } from "../components/ui";
+import { CoopBadge, HousingBadge, Loading, Modal, ScoreBox, StatusBadge, VerifyBadge } from "../components/ui";
 import { FAMILY, pay, when } from "../format";
 import { useData } from "../hooks";
 import { go } from "../router";
@@ -148,6 +148,7 @@ export default function Matches({ toast }: { toast: (m: string, bad?: boolean) =
                   <td className="hide-phone small" style={{ minWidth: 120 }}>{c.location || <span className="muted">location not listed</span>}</td>
                   <td className="hide-phone num small" style={{ whiteSpace: "nowrap" }}>{pay(c) ?? <span className="muted">not listed</span>}</td>
                   <td><div className="stack-tags">
+                    <VerifyBadge v={c.verify} />
                     <CoopBadge coop={c.co_op} />
                     {c.location_class === "remote" ? <span className="tag info">Remote</span> : <HousingBadge c={c} />}
                     {c.needs_housing && <span className="tag">Summer move</span>}

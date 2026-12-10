@@ -69,6 +69,7 @@ class RunSummary:
     boards_paused: list[str] = field(default_factory=list)
     merged: int = 0  # SimplifyJobs rows matched to the same job on its company board
     pending: int = 0  # postings without a decision under the current rules
+    likely_fake: int = 0  # dropped by Verify as likely fake (new postings and older listings)
     left_for_later: int = 0  # passed filters but over MAX_SCORED_PER_RUN; scored next run
     enrich: object = None  # enrich.EnrichStats
     worth_a_look: list[Match] = field(default_factory=list)
@@ -130,6 +131,8 @@ class RunSummary:
                 f"rules; {self.scored_by_ai} scored by Claude")
         if self.left_for_later:
             text += f", {self.left_for_later} left for the next run"
+        if self.likely_fake:
+            text += f", {self.likely_fake} hidden as likely fake"
         deferred = getattr(e, "deferred", 0) if e is not None else 0
         if e is not None and (e.fetched or e.from_cache or e.failed or deferred):
             text += (f". Full descriptions: {e.fetched} fetched, {e.from_cache} cached, "

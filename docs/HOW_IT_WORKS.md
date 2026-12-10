@@ -55,6 +55,25 @@ makes sure only one run happens at a time.
   (not enough information, a late start, too few hours) or *no* (wrong term, not
   field-related, permanent full-time).
 
+### Verify
+
+`verify.py` gives every kept posting a level before it is scored:
+
+- **real:** the link goes to the company's own hiring system (Greenhouse, Lever, Ashby,
+  Workday, iCIMS and similar), or the job was found on the company's own job board.
+- **check:** nothing proves it fake, but nothing confirms it either; the reasons say what to
+  look at.
+- **fake:** a strong scam sign: a blocked pay-to-apply, scam or repost site, an application
+  fee, a check or equipment-purchase scheme, an interview over a chat app, or a company
+  website registered only a few months ago (looked up with RDAP).
+
+Likely fakes are dropped with the reasons recorded, and older listings that were never
+checked are verified a few per run (`verify_backfill_per_run`) and skipped if fake. Network
+lookups (company boards, domain age) are capped per run (`verify_max_lookups`) and cached.
+The level shows on match cards and the job page, where **Check again** re-runs the check.
+A job you add by hand is verified too but never hidden. No check can prove a job is real:
+"real" means the usual scam signs are absent and the job sits where the company posts jobs.
+
 ## 3. Fill in thin listings
 
 SimplifyJobs rows, Workday and iCIMS search results and Adzuna snippets have little or no

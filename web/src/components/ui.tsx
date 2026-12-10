@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, CircleAlert, CircleCheck, Copy, FileText, Mail, X } from "lucide-react";
-import type { Card, Status, Task } from "../types";
+import type { Card, Status, Task, Verify } from "../types";
 import { FAMILY, pay, place, when } from "../format";
 
 export function ScoreBox({ score, size }: { score: number | null; size?: "sm" | "lg" }) {
@@ -21,6 +21,19 @@ export function CoopBadge({ coop }: { coop: string | null }) {
   const cls = coop === "likely" ? "good" : coop === "check" ? "warn" : "";
   const label = coop === "likely" ? "Co-op likely" : coop === "check" ? "Co-op: check" : "Not co-op";
   return <span className={`badge ${cls}`} title="Internship-for-credit check (rules in profile.yaml co_op block)">{label}</span>;
+}
+
+const VERIFY = {
+  real: ["good", "Looks real"],
+  check: ["warn", "Check it"],
+  fake: ["bad", "Likely fake"],
+} as const;
+
+export function VerifyBadge({ v }: { v?: Verify | null }) {
+  if (!v) return null;
+  const [cls, label] = VERIFY[v.level];
+  const tip = v.reasons.length ? v.reasons.join("; ") : v.good.join("; ");
+  return <span className={`badge ${cls}`} title={tip}>{label}</span>;
 }
 
 export function HousingBadge({ c }: { c: Card }) {

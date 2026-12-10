@@ -359,3 +359,32 @@ def test_skip_as_scam_blocks_the_site(client, seeded):
         st = c.execute(select(applications.c.status)
                        .where(applications.c.posting_key == other)).scalar()
     assert st == "skipped"
+
+
+def test_verify_endpoint_and_backlog(client, seeded, monkeypatch):
+    from sqlalchemy import update
+
+    from jobassist import verify as vmod
+    from jobassist.db import postings, scores
+    from jobassist.run import verify_backlog
+
+    monkeypatch.setattr(vmod.Net, "board_titles", lambda self, company: None)
+    monkeypatch.setattr(vmod.Net, "domain_age_days", lambda self, domain, today: None)
+    s, store, summary = seeded
+    csrf = login(client)
+    key = summary.matches[0].key
+    r = client.post(f"/api/jobs/{key}/verify", headers={"X-CSRF-Token": csrf})
+    assert r.status_code == 200 and r.json()["level"] in ("real", "check")
+    assert client.get(f"/api/jobs/{key}").json()["verify"]["level"] == r.json()["level"]
+
+    # an older listing that turns out to be a scam is skipped by the next run
+    other = summary.matches[1].key
+    with store.engine.begin() as c:
+        c.execute(update(postings).where(postings.c.key == other).values(
+            description="Interviews are held on Telegram. We send you a check for equipment."))
+        c.execute(update(scores).where(scores.c.posting_key == other).values(details="{}"))
+    hidden = verify_backlog(store, s, None)
+    assert hidden >= 1
+    job = client.get(f"/api/jobs/{other}").json()
+    assert job["status"] == "skipped" and job["verify"]["level"] == "fake"
+    assert verify_backlog(store, s, None) == 0  # already checked
