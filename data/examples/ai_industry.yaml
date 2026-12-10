@@ -7,11 +7,11 @@ rationale: >-
   check their own work. The job-search assistant leads: it is a deployed tool that calls the
   Claude API for scoring and tailoring, processes ~18,000 postings a run, and has a
   fact-checking step, which is exactly the "build and check AI features" work these roles
-  describe. The AI tools row lists what he really uses. The TypeScript (React) app shows building a real tool with data import/export
+  describe. The AI tools row lists what the person really uses. The TypeScript (React) app shows building a real tool with data import/export
   and rule logic; the event scheduler and library database projects show data handling, validation and SQL; the
   home server shows comfort running systems. Python is listed honestly as basic. The software
   coursework line fits best. Job bullets favor accuracy and following procedures.
-# No objective: the projects already say what he is after, and space goes to them.
+# No objective: the projects already say what the person is after, and space goes to them.
 objective: null
 education_fact_ids: [edu.esu.gpa, edu.esu.coursework_software]
 skills:

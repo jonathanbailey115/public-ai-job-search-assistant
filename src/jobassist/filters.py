@@ -222,10 +222,43 @@ def how_heard(p: Posting, answers: dict | None = None) -> str:
     return table.get("default", "Company website")
 
 
-def work_mode(p: Posting) -> str:
-    """remote | hybrid | onsite | unknown, from the location line and the start of the text."""
+_REMOTE_TEXT = re.compile(
+    r"fully remote|100% remote|remote (?:position|role|opportunity|option|internship)|"
+    r"(?:this|the) (?:position|role|internship|job) is remote|"
+    r"work(?:ing)? remotely|remote[- ]first|remote or hybrid|hybrid or remote|"
+    r"remote/hybrid|hybrid/remote|work from home (?:position|role|opportunity)", re.I)
+_NOT_REMOTE = re.compile(
+    r"\b(?:not|no|never|unable to|cannot|can't|won't)\b[^.]{0,40}\b(?:remote|work from home|"
+    r"telework|telecommut)|non-remote|"
+    r"remote[^.]{0,30}\b(?:unavailable|not (?:available|possible|offered|permitted|an option))|"
+    r"occasional remote|remote (?:days?|work) (?:may be|is) (?:allowed|permitted) after", re.I)
+_HYBRID_WORK = re.compile(
+    r"\bhybrid\b(?! cloud| infrastructure| environment| it| network| app)[^.]{0,20}"
+    r"\b(?:schedule|work|role|position|option|model|arrangement|basis)\b|"
+    r"remote or hybrid|hybrid or remote|remote/hybrid|hybrid/remote|\bhybrid,? remote\b|"
+    r"^\s*hybrid\b", re.I | re.M)
+
+
+def remote_signals(p: Posting) -> tuple[bool, bool]:
+    """(remote, hybrid_option) from the location line, the title, or clear remote wording at
+    the start of the description ("fully remote", "remote or hybrid"); negations veto the
+    description. Hybrid counts only as a work arrangement, not "hybrid cloud"."""
     loc = p.location or ""
-    if p.remote or _REMOTE.search(loc):
+    text = (p.description or "")[:3000]
+    remote = bool(p.remote or _REMOTE.search(loc) or re.search(r"\bremote\b", p.title or "",
+                                                                 re.I))
+    if not remote and _REMOTE_TEXT.search(text) and not _NOT_REMOTE.search(text):
+        remote = True
+    hybrid = remote and bool(re.search(r"\bhybrid\b", loc, re.I)
+                             or _HYBRID_WORK.search(f"{p.title}\n{text}"))
+    return remote, hybrid
+
+
+def work_mode(p: Posting) -> str:
+    """remote | hybrid | onsite | unknown, from the location line, the title and the start
+    of the text."""
+    loc = p.location or ""
+    if remote_signals(p)[0]:
         return "remote"
     text = f"{loc} {(p.description or '')[:3000]}"
     if _HYBRID.search(text):
@@ -248,7 +281,7 @@ def classify_location(p: Posting, commute: CommuteRules = DEFAULT_COMMUTE
                       ) -> tuple[str, int | None]:
     """remote | commutable | long-commute | other, plus the drive time in minutes."""
     loc = p.location or ""
-    if p.remote or _REMOTE.search(loc):
+    if remote_signals(p)[0]:
         return "remote", None
     minutes = commute.drive_minutes(loc)
     if minutes is None:
@@ -351,10 +384,28 @@ def apply_filters(p: Posting, max_age_days: int = 30, today: datetime | None = N
         keep = False
         reasons.append(f"posted {age} days ago")
 
+    if suspicious_url(p.url):
+        reasons.append("the application link looks like a test or demo site: check the job is "
+                       "on the company's own careers page before sending personal details")
+
     return FilterResult(keep=keep, reasons=reasons, job_type=job_type, location_class=loc,
                         role_family=role, needs_housing=needs_housing, commute_minutes=minutes,
+                        hybrid_option=remote_signals(p)[1],
                         work_mode=mode, housing_support=support, nearby_state=nearby,
                         pay_min_hourly=pay_lo, pay_max_hourly=pay_hi, pay_note=pay_note)
+
+
+_SUSPICIOUS_HOST = re.compile(r"(^|[.\-])(test|demo|sandbox|staging|qa|dev)\d*([.\-]|$)|"
+                              r"(test|demo|sandbox)\d{2,}", re.I)
+
+
+def suspicious_url(url: str) -> bool:
+    """Apply links on a host like csptest2025.applytojob.com or demo-co.example.com."""
+    from urllib.parse import urlparse
+
+    host = urlparse(url or "").hostname or ""
+    first = host.split(".")[0] if host.count(".") >= 2 else ""
+    return bool(first and _SUSPICIOUS_HOST.search(first))
 
 
 # ------------------------------------------------------------- co-op check

@@ -57,6 +57,7 @@ class FilterResult(BaseModel):
     role_family: str = "other"  # it-support | networking-security | qa | ai | software | other
     needs_housing: bool = False
     work_mode: str = "unknown"  # remote | hybrid | onsite | unknown
+    hybrid_option: bool = False  # remote, but a hybrid arrangement is offered too
     housing_support: str = "n/a"  # offered | not-mentioned | n/a (only set when needs_housing)
     nearby_state: bool = False  # a state bordering Example State (or ST itself)
     pay_min_hourly: float | None = None  # parsed from the posting, annual salaries / 2080

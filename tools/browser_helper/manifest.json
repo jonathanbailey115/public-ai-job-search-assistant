@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Job Search Assistant helper",
+  "version": "1.1.0",
+  "description": "Ask your Job Search Assistant about an application question and insert the answer into the form. Never clicks or submits anything.",
+  "permissions": ["contextMenus", "storage", "activeTab", "scripting"],
+  "host_permissions": ["http://localhost:8800/*", "http://127.0.0.1:8800/*"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": {"service_worker": "background.js"},
+  "action": {
+    "default_title": "Job Search Assistant",
+    "default_popup": "popup.html",
+    "default_icon": {"128": "icon128.png"}
+  },
+  "options_ui": {"page": "options.html", "open_in_tab": true},
+  "icons": {"128": "icon128.png"}
+}

@@ -33,7 +33,7 @@ export function pay(c: Pick<Card, "pay_min_hourly" | "pay_max_hourly">): string 
 export function place(c: Card): string {
   switch (c.location_class) {
     case "remote":
-      return "Remote";
+      return c.hybrid_option ? "Remote · hybrid option" : "Remote";
     case "commutable":
       return c.commute_minutes ? `Commute ~${c.commute_minutes} min` : "Commutable";
     case "long-commute":

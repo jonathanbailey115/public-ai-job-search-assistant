@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { api } from "../api";
-import { Loading, StatusBadge } from "../components/ui";
+import { Loading, ScoreBox, StatusBadge } from "../components/ui";
 import { dateTime } from "../format";
 import { useData } from "../hooks";
 import { go } from "../router";
@@ -18,26 +18,26 @@ export default function Applications({ toast }: { toast: (m: string, bad?: boole
   data.items.forEach((a) => (counts[a.status] = (counts[a.status] ?? 0) + 1));
   return (
     <>
-      <div className="page-head">
+      <header className="page-head">
         <h1>Applications</h1>
         <span className="sub">every job with a resume or a status</span>
-      </div>
-      <div className="actions" style={{ marginBottom: 14 }}>
-        <button className={`btn small ${filter === "" ? "primary" : ""}`} onClick={() => setFilter("")}>All ({data.items.length})</button>
+      </header>
+      <div className="chips" role="group" aria-label="Status">
+        <button className="chip" aria-pressed={filter === ""} onClick={() => setFilter("")}>All<span className="c">{data.items.length}</span></button>
         {data.statuses.filter((s) => s !== "new").map((s) => (
-          <button key={s} className={`btn small ${filter === s ? "primary" : ""}`} onClick={() => setFilter(s)}>{s} ({counts[s] ?? 0})</button>
+          <button key={s} className="chip" aria-pressed={filter === s} onClick={() => setFilter(s)}>{s}<span className="c">{counts[s] ?? 0}</span></button>
         ))}
       </div>
-      <div className="panel" style={{ overflowX: "auto" }}>
+      <section className="panel">
         {items.length ? (
-          <table>
-            <thead><tr><th>Job</th><th>Score</th><th>Status</th><th>Applied</th><th>Last change</th></tr></thead>
+          <div className="tbox"><table>
+            <thead><tr><th style={{ width: 64 }}>Score</th><th>Job</th><th>Status</th><th className="hide-phone">Applied</th><th className="hide-phone">Last change</th></tr></thead>
             <tbody>
               {items.map((a) => (
                 <tr key={a.key} className="clickable" onClick={() => go(`job/${a.key}`)}>
-                  <td><strong>{a.title}</strong><div className="muted small">{a.company} · {a.location}</div></td>
-                  <td>{a.score ?? "–"}</td>
-                  <td onClick={(e) => e.stopPropagation()}>
+                  <td><ScoreBox score={a.score} size="sm" /></td>
+                  <td><div style={{ fontWeight: 600 }}>{a.title}</div><div className="muted small">{a.company} · {a.location}</div></td>
+                  <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
                     <select value={a.status} aria-label="Status" onChange={async (e) => {
                       try { await api.post(`/api/jobs/${a.key}/status`, { status: e.target.value }); reload(); }
                       catch (err) { toast((err as Error).message, true); }
@@ -46,14 +46,14 @@ export default function Applications({ toast }: { toast: (m: string, bad?: boole
                     </select>{" "}
                     <StatusBadge status={a.status} />
                   </td>
-                  <td>{a.applied_at ? dateTime(a.applied_at) : <span className="faint">–</span>}</td>
-                  <td className="muted small">{a.history.length ? `${a.history[a.history.length - 1].status} · ${dateTime(a.history[a.history.length - 1].ts)}` : dateTime(a.updated)}</td>
+                  <td className="hide-phone num small">{a.applied_at ? dateTime(a.applied_at) : <span className="faint">–</span>}</td>
+                  <td className="hide-phone muted small">{a.history.length ? `${a.history[a.history.length - 1].status} · ${dateTime(a.history[a.history.length - 1].ts)}` : dateTime(a.updated)}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         ) : <div className="empty">Nothing here yet.</div>}
-      </div>
+      </section>
     </>
   );
 }

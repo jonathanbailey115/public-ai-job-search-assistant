@@ -78,7 +78,7 @@ def test_no_heuristic_objective_for_ai_or_qa(profile):
     # a number the cited facts don't state
     "CS student seeking the IT Services Intern role at Globex, with 5 years of Linux server "
     "administration.",
-    # a tool he doesn't list
+    # a tool the profile doesn't list
     "CS student seeking the IT Services Intern role at Globex, skilled in Active Directory and "
     "Linux server administration.",
     # a certification claim

@@ -22,50 +22,54 @@ export default function Profile() {
   if (!data) return <Loading />;
   return (
     <>
-      <div className="page-head">
+      <header className="page-head">
         <h1>Profile</h1>
         <span className="sub">the only facts resumes and cover letters may use · edit <code>data/profile.yaml</code> on the server to change</span>
-      </div>
-      <div className="panel">
-        <h2>{data.contact.name}</h2>
-        <p className="muted">{[data.contact.location, data.contact.email, data.contact.phone].filter(Boolean).join(" · ")}</p>
-      </div>
+      </header>
+      <section className="panel">
+        <div className="panel-head"><h2>{data.contact.name}</h2>
+          <span className="hint">{[data.contact.location, data.contact.email, data.contact.phone].filter(Boolean).join(" · ")}</span></div>
+      </section>
       {(["experience", "project", "support", "education"] as const).map((kind) => (
-        <div key={kind} className="section-gap">
-          <h2 style={{ marginBottom: 10 }}>{KIND[kind]}</h2>
-          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(380px, 1fr))" }}>
+        <div key={kind} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <h2 className="overline">{KIND[kind]}</h2>
+          <div className="profile-grid">
             {data.entries.filter((e) => e.kind === kind).map((e) => (
-              <div key={e.id} className="panel" style={{ marginTop: 0 }}>
+              <section key={e.id} className="panel">
                 <div className="panel-head">
                   <h3>{e.position ? `${e.position} · ${e.label}` : e.label}</h3>
-                  {!e.usable && <span className="badge warn right">held back</span>}
+                  {!e.usable && <div className="right"><span className="badge warn">held back</span></div>}
                 </div>
-                <p className="muted small">{[e.location, e.start && `${e.start} – ${e.end}`, e.technologies.join(", ")].filter(Boolean).join(" · ")}</p>
-                <ul className="notes" style={{ marginTop: 8, color: "var(--text)" }}>
-                  {e.facts.map((f) => <li key={f.id} className={f.usable ? "" : "faint"}>{f.text} <span className="faint small">[{f.id}]</span></li>)}
-                </ul>
-              </div>
+                <div className="panel-body" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <p className="muted small">{[e.location, e.start && `${e.start} – ${e.end}`, e.technologies.join(", ")].filter(Boolean).join(" · ")}</p>
+                  <ul className="notes" style={{ color: "var(--text)" }}>
+                    {e.facts.map((f) => <li key={f.id} className={f.usable ? "" : "faint"}>{f.text} <span className="faint small mono">[{f.id}]</span></li>)}
+                  </ul>
+                </div>
+              </section>
             ))}
           </div>
         </div>
       ))}
-      <div className="two-col section-gap">
-        <div className="panel">
-          <h2 style={{ marginBottom: 10 }}>Skills</h2>
+      <div className="cols">
+        <section className="panel">
+          <div className="panel-head"><h2>Skills</h2></div>
+          <div className="panel-body">
           {Object.entries(data.skills).map(([cat, list]) => (
             <p key={cat} style={{ marginBottom: 6 }}><span className="muted">{cat}:</span> {list.map((s) => s.name).join(", ")}</p>
           ))}
           <p style={{ marginBottom: 6 }}><span className="muted">Certifications:</span>{" "}
             {data.certifications?.length ? data.certifications.map((c) => c.display).join(", ") : "none"}</p>
-        </div>
-        <div className="panel">
-          <h2 style={{ marginBottom: 10 }}>Standard answers</h2>
-          <dl className="kv">
+          </div>
+        </section>
+        <section className="panel">
+          <div className="panel-head"><h2>Standard answers</h2></div>
+          <dl className="kv panel-body" style={{ gridTemplateColumns: "180px minmax(0, 1fr)" }}>
             {Object.entries(data.answers).map(([k, v]) => (
               <Fragment key={k}><dt>{k.replace(/_/g, " ")}</dt><dd>{String(v)}</dd></Fragment>
             ))}
           </dl>
-        </div>
+        </section>
       </div>
     </>
   );

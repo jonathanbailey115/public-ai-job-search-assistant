@@ -74,6 +74,8 @@ class RunSummary:
     worth_a_look: list[Match] = field(default_factory=list)
     score_spread: dict[int, int] = field(default_factory=dict)  # Claude scores only
     role_mix: dict[str, int] = field(default_factory=dict)  # postings evaluated, by field
+    kits: int = 0  # apply kits built this run
+    mail: dict = field(default_factory=dict)  # email step stats (mail.run_mail_step)
 
     def role_mix_line(self) -> str:
         if not self.role_mix:
@@ -82,6 +84,19 @@ class RunSummary:
                  ("qa", "QA"), ("ai", "AI"), ("software", "software")]
         parts = [f"{label} {self.role_mix.get(k, 0):,}" for k, label in names]
         return "By field: " + ", ".join(parts)
+
+    def mail_line(self) -> str:
+        m = self.mail or {}
+        if not m:
+            return ""
+        parts = [f"{m.get('job_emails', 0)} job emails"]
+        if m.get("status_changes"):
+            parts.append(f"{m['status_changes']} status updates")
+        if m.get("unsure"):
+            parts.append(f"{m['unsure']} to check in the Inbox")
+        if m.get("follow_ups"):
+            parts.append(f"{m['follow_ups']} follow-up drafts")
+        return "Email: " + ", ".join(parts)
 
     def spread_line(self) -> str:
         if not self.score_spread:
@@ -141,6 +156,8 @@ class RunSummary:
             text += "\n" + self.pipeline_line()
         if self.spread_line():
             text += "\n" + self.spread_line()
+        if self.mail_line():
+            text += "\n" + self.mail_line()
         if self.auth_failed:
             text += "\n**Claude API key was rejected this run; scoring used keywords only.**"
         if self.dashboard_url:

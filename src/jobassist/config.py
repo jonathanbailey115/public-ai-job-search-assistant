@@ -70,6 +70,16 @@ class Settings:
     usajobs_email: str | None = None
     enrich_time_budget_minutes: float = 12.0  # stop fetching descriptions after this
     max_learned_ats_boards: int = 12  # learned Workday/iCIMS sites polled per run (rotating)
+    # Email (Phase 3): read-only IMAP with a Gmail app password; off until both are set
+    gmail_imap_user: str | None = None
+    gmail_imap_app_password: str | None = None
+    mail_enabled: bool = True
+    mail_folder: str = "INBOX"
+    mail_lookback_days: int = 14  # first scan, and after the mailbox is reset
+    follow_up_days: int = 14
+    # Applying (Phase 4): server auto-submit stays off unless APPLY_AUTOSUBMIT=1
+    apply_autosubmit: bool = False
+    apply_max_per_day: int = 10
 
     @property
     def has_api_key(self) -> bool:
@@ -114,6 +124,15 @@ def load_settings(env_file: str | os.PathLike | None = ".env") -> Settings:
         usajobs_email=env("USAJOBS_EMAIL") or None,
         max_learned_ats_boards=_int(env("MAX_LEARNED_ATS_BOARDS"), 12),
         enrich_time_budget_minutes=float(env("ENRICH_TIME_BUDGET_MINUTES") or 12),
+        gmail_imap_user=env("GMAIL_IMAP_USER") or None,
+        gmail_imap_app_password=(env("GMAIL_IMAP_APP_PASSWORD") or "").replace(" ", "")
+        or None,
+        mail_enabled=_bool(env("MAIL_ENABLED"), True),
+        mail_folder=env("MAIL_FOLDER") or "INBOX",
+        mail_lookback_days=_int(env("MAIL_LOOKBACK_DAYS"), 14),
+        follow_up_days=_int(env("FOLLOW_UP_DAYS"), 14),
+        apply_autosubmit=_bool(env("APPLY_AUTOSUBMIT"), False),
+        apply_max_per_day=_int(env("APPLY_MAX_PER_DAY"), 10),
     )
 
 
@@ -129,6 +148,7 @@ EDITABLE: dict[str, tuple[type, float, float, str]] = {
     "run_budget_usd": (float, 0, 20, "Claude budget per run ($)"),
     "monthly_budget_usd": (float, 0, 200, "Claude budget per month ($)"),
     "max_posting_age_days": (int, 1, 365, "Ignore postings older than (days)"),
+    "follow_up_days": (int, 3, 60, "Suggest a follow-up email after (days without a reply)"),
 }
 
 

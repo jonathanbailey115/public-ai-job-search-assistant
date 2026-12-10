@@ -19,13 +19,14 @@ How to use it:
 
 You are helping me set up **AI Job Search Assistant**, a self-hosted program that collects job
 postings from public job boards twice a day, scores them against my profile with Claude,
-writes a tailored and fact-checked resume for the best matches, and shows everything on a
-private web dashboard.
+writes a tailored and fact-checked resume and cover letter for the best matches, builds an
+apply kit with my answers to each application form, optionally tracks job emails in my Gmail
+(read-only), and shows everything on a private web dashboard.
 
 Repository: https://github.com/jonathanbailey115/public-ai-job-search-assistant
 
-Read the repository's `README.md`, `docs/SETUP.md` and `docs/HOW_IT_WORKS.md` before you
-start; they are the source of truth for commands and settings. If anything in this prompt
+Read the repository's `README.md`, `docs/SETUP.md`, `docs/HOW_IT_WORKS.md` and
+`docs/APPLYING.md` before you start; they are the source of truth for commands and settings. If anything in this prompt
 disagrees with those files, follow the files and tell me.
 
 Your goal: by the end, the program runs on its own on my server on a schedule, the dashboard
@@ -83,6 +84,12 @@ write down my answers; you'll use them in later phases.
     6:00 am and 8:15 pm.)
 16. **Claude account:** Do I have an Anthropic API account (https://platform.claude.com) and a
     monthly budget in mind?
+17. **Applying and email (optional, can wait until later):** Do I want email tracking for a
+    Gmail I use for job searching (it needs a Gmail app password, which I'll type into
+    `.env` myself)? Do I have a Windows PC for the form filler (`jobassist-fill`)? Which
+    browser do I use for applications (the helper extension works in Chrome, Edge and other
+    Chromium browsers)? Do I want the server auto-submit (off by default; I'd say no unless
+    I have a reason)?
 
 Then summarize my answers back to me in a short list and ask me to confirm before Phase 2.
 
@@ -244,6 +251,18 @@ Troubleshooting:
    - Start it: `docker compose up -d dashboard`, then have me open the URL and log in.
 4. **Discord:** if a webhook is set, confirm the first run's message arrived.
 5. **API key expiry:** confirm `ANTHROPIC_KEY_EXPIRES` is set and put the date in my calendar.
+6. **Applying and email** (only what I chose in Phase 1; follow `docs/APPLYING.md`):
+   - Check that `standard_answers` in my profile covers work authorization, sponsorship,
+     start date, pay and how I heard, so most apply-kit fields are ready. Open one job's
+     **Apply** tab with me and explain the three ways to apply and **Ask about this job**.
+   - Email tracking: have me create a Gmail app password myself and type
+     `GMAIL_IMAP_USER` and `GMAIL_IMAP_APP_PASSWORD` into `.env` (never in this chat). Then
+     `docker compose up -d dashboard` and **Inbox → Check now**.
+   - Form filler and browser helper: have me make a device token under **Settings →
+     Devices** (I copy it myself), then walk me through installing `jobassist-fill` and
+     loading `tools/browser_helper` unpacked, with my dashboard address (for example
+     `http://YOUR-SERVER:8800`). The dashboard must be reachable from that PC.
+   - Leave `APPLY_AUTOSUBMIT` off unless I asked for it.
 
 ## Phase 6: Handoff
 
@@ -253,13 +272,17 @@ Finish by writing me a short summary I can save. It should cover:
 - Where things are: the project folder, `data/profile.yaml`, `output/` (resumes and cover
   letters), `state/` (database).
 - URLs: the dashboard URL (as I set it, for example `http://YOUR_TAILSCALE_IP:8800`).
-- Everyday use: reviewing matches on the dashboard, approving a draft fact (change its
+- Everyday use: reviewing matches on the dashboard, applying from the Apply tab (and the
+  form filler or browser helper if set up), adding a job I found myself with **Add a job**,
+  checking the Inbox, approving a draft fact (change its
   `status` to `approved` in `data/profile.yaml`), re-running one
   posting with `docker compose run --rm jobassist tailor-one KEY`, and writing a cover letter
   with `docker compose run --rm jobassist cover-letter KEY`.
 - Checking on it: `systemctl list-timers jobassist.timer` and
   `journalctl -u jobassist.service -n 100`.
-- Updating: `git pull`, `docker compose build`, `docker compose up -d dashboard`.
+- Updating: `git pull`, `docker compose build`, `docker compose up -d dashboard`; and on my
+  PC, `git pull` in the browser helper's folder and reload it when its pop-up says
+  **Update available**.
 - Rotating the API key: make a new key, put it and its new expiry date in `.env` with
   `nano`, delete the old key in the Anthropic console. No rebuild is needed.
 - Updating my profile: edit `data/profile.yaml` and run `profile-check` (no rebuild needed).

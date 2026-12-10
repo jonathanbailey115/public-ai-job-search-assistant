@@ -9,6 +9,9 @@ Tables:
   runs          one row per finished run (summary JSON for the dashboard)
   events        application status history (applied, interviewing, ...)
   app_settings  settings changed in the dashboard; they override .env
+  application_kits, answer_library, apply_attempts, device_tokens   applying (Phase 4)
+  asked_questions  questions the user asked about a job (ask.py) and their answers
+  email_state, emails, follow_ups                                    email (Phase 3)
 
 Older databases are upgraded in place: missing columns are added on startup (see _migrate).
 """
@@ -160,6 +163,120 @@ usage = Table(
     Column("cache_read_tokens", Integer),
     Column("cache_write_tokens", Integer),
     Column("cost_usd", Float, nullable=False),
+)
+
+
+# ---- Phase 4: applying ------------------------------------------------------------------
+application_kits = Table(
+    "application_kits", metadata,
+    Column("posting_key", String, primary_key=True),
+    Column("ats", String),
+    Column("form_url", Text),
+    Column("fields_json", Text),  # ordered list of field dicts (applykit.build_fields)
+    Column("status", String),  # ready | needs_review | blocked
+    Column("blocked_reason", Text),
+    Column("form_read", Integer),  # 1 = the form's own questions were read
+    Column("form_error", Text),
+    Column("captcha", Integer),  # 1 seen, 0 not seen, NULL unknown
+    Column("warnings_json", Text),
+    Column("created", DateTime, nullable=False),
+    Column("updated", DateTime, nullable=False),
+)
+
+answer_library = Table(
+    "answer_library", metadata,
+    Column("question_norm", String, primary_key=True),
+    Column("question", Text),
+    Column("answer", Text),
+    Column("approved_at", DateTime),
+    Column("last_used", DateTime),
+)
+
+apply_attempts = Table(
+    "apply_attempts", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("posting_key", String, nullable=False, index=True),
+    Column("mode", String, nullable=False),  # local_fill | dry_run | live
+    Column("started", DateTime, nullable=False),
+    Column("finished", DateTime),
+    Column("outcome", String),  # filled | handed_over | submitted | submit_failed | aborted
+    Column("abort_reason", Text),
+    Column("filled_json", Text),  # field labels filled (no values)
+    Column("unfilled_json", Text),
+    Column("values_hash", String),  # dry run vs live drift check
+    Column("screenshots_json", Text),
+    Column("approved_at", DateTime),  # live only: when the user clicked Approve & submit
+    Column("device", String),
+)
+
+device_tokens = Table(
+    "device_tokens", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("name", String, nullable=False),
+    Column("token_hash", String, nullable=False, unique=True),
+    Column("created", DateTime, nullable=False),
+    Column("last_used", DateTime),
+    Column("revoked", DateTime),
+)
+
+asked_questions = Table(
+    "asked_questions", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("posting_key", String, nullable=False, index=True),
+    Column("question", Text, nullable=False),
+    Column("char_limit", Integer),
+    Column("answer", Text),
+    Column("sources_json", Text),
+    Column("flags_json", Text),
+    Column("cannot_answer", Text),
+    Column("reused", Integer),  # 1 = taken from the answer library, no Claude call
+    Column("status", String, nullable=False),  # draft | approved
+    Column("cost", Float),
+    Column("device", String),  # device name when asked from the browser helper
+    Column("created", DateTime, nullable=False),
+    Column("updated", DateTime, nullable=False),
+)
+
+# ---- Phase 3: email -------------------------------------------------------------------
+email_state = Table(
+    "email_state", metadata,
+    Column("folder", String, primary_key=True),
+    Column("uidvalidity", Integer),
+    Column("last_uid", Integer),
+    Column("last_checked", DateTime),
+    Column("last_error", Text),
+)
+
+emails = Table(
+    "emails", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("message_id", String, nullable=False, unique=True),
+    Column("received_at", DateTime),
+    Column("from_name", String),
+    Column("from_domain", String),
+    Column("subject", Text),
+    Column("snippet", Text),  # <= 500 characters, removed after 180 days
+    Column("label", String),
+    Column("confidence", Float),
+    Column("evidence", Text),
+    Column("deadline", String),
+    Column("action_needed", Text),
+    Column("posting_key", String, index=True),  # matched application, if any
+    Column("match_score", Integer),
+    Column("applied_status", String),  # status this email moved the application to
+    Column("model", String),
+    Column("processed_at", DateTime, nullable=False),
+    Column("reviewed", Integer),  # 1 once handled (auto-applied or resolved by the user)
+    Column("pinged", Integer),
+)
+
+follow_ups = Table(
+    "follow_ups", metadata,
+    Column("posting_key", String, primary_key=True),
+    Column("draft_text", Text),
+    Column("subject", Text),
+    Column("created", DateTime, nullable=False),
+    Column("status", String),  # suggested | copied | dismissed
 )
 
 
@@ -441,3 +558,273 @@ class Store:
         with self.engine.begin() as c:
             return float(c.execute(select(func.coalesce(func.sum(usage.c.cost_usd), 0.0))
                                    .where(usage.c.ts >= start)).scalar_one())
+
+    # apply kits (Phase 4) -------------------------------------------------------
+    def save_kit(self, key: str, kit: dict, status: str, blocked: str | None) -> None:
+        values = dict(ats=kit.get("ats"), form_url=kit.get("form_url"),
+                      fields_json=json.dumps(kit.get("fields") or []), status=status,
+                      blocked_reason=blocked, form_read=int(bool(kit.get("form_read"))),
+                      form_error=kit.get("form_error"),
+                      captcha=None if kit.get("captcha") is None else int(kit["captcha"]),
+                      warnings_json=json.dumps(kit.get("warnings") or []), updated=now())
+        with self.engine.begin() as c:
+            if c.execute(select(application_kits.c.posting_key)
+                         .where(application_kits.c.posting_key == key)).first():
+                c.execute(update(application_kits)
+                          .where(application_kits.c.posting_key == key).values(**values))
+            else:
+                c.execute(insert(application_kits).values(posting_key=key, created=now(),
+                                                          **values))
+
+    def get_kit(self, key: str) -> dict | None:
+        with self.engine.begin() as c:
+            row = c.execute(select(application_kits)
+                            .where(application_kits.c.posting_key == key)).first()
+        if not row:
+            return None
+        d = dict(row._mapping)
+        d["fields"] = json.loads(d.pop("fields_json") or "[]")
+        d["warnings"] = json.loads(d.pop("warnings_json") or "[]")
+        d["captcha"] = None if d.get("captcha") is None else bool(d["captcha"])
+        return d
+
+    def kit_statuses(self) -> dict[str, str]:
+        with self.engine.begin() as c:
+            return {r.posting_key: r.status for r in c.execute(
+                select(application_kits.c.posting_key, application_kits.c.status)).all()}
+
+    def set_kit_captcha(self, key: str, seen: bool) -> None:
+        with self.engine.begin() as c:
+            c.execute(update(application_kits).where(application_kits.c.posting_key == key)
+                      .values(captcha=int(seen), updated=now()))
+
+    def library(self) -> dict[str, str]:
+        with self.engine.begin() as c:
+            return {r.question_norm: r.answer for r in c.execute(
+                select(answer_library.c.question_norm, answer_library.c.answer)).all()}
+
+    def remember_answer(self, question_norm: str, question: str, answer: str) -> None:
+        with self.engine.begin() as c:
+            if c.execute(select(answer_library.c.question_norm)
+                         .where(answer_library.c.question_norm == question_norm)).first():
+                c.execute(update(answer_library)
+                          .where(answer_library.c.question_norm == question_norm)
+                          .values(answer=answer, question=question, approved_at=now()))
+            else:
+                c.execute(insert(answer_library).values(
+                    question_norm=question_norm, question=question, answer=answer,
+                    approved_at=now()))
+
+    def library_items(self, limit: int = 10) -> list[dict]:
+        """Approved library answers (question + answer), most recently approved first."""
+        with self.engine.begin() as c:
+            rows = c.execute(select(answer_library.c.question, answer_library.c.answer)
+                             .order_by(answer_library.c.approved_at.desc())
+                             .limit(limit)).all()
+        return [dict(r._mapping) for r in rows]
+
+    # asked questions (ask.py) ------------------------------------------------------
+    def add_ask(self, **values) -> int:
+        values = _ask_values(values)
+        values.setdefault("status", "draft")
+        with self.engine.begin() as c:
+            return c.execute(insert(asked_questions).values(
+                created=now(), updated=now(), **values)).inserted_primary_key[0]
+
+    def get_ask(self, ask_id: int) -> dict | None:
+        with self.engine.begin() as c:
+            row = c.execute(select(asked_questions)
+                            .where(asked_questions.c.id == ask_id)).first()
+        return _ask(row) if row else None
+
+    def asks_for(self, key: str) -> list[dict]:
+        with self.engine.begin() as c:
+            rows = c.execute(select(asked_questions)
+                             .where(asked_questions.c.posting_key == key)
+                             .order_by(asked_questions.c.id.desc())).all()
+        return [_ask(r) for r in rows]
+
+    def update_ask(self, ask_id: int, **values) -> None:
+        with self.engine.begin() as c:
+            c.execute(update(asked_questions).where(asked_questions.c.id == ask_id)
+                      .values(updated=now(), **_ask_values(values)))
+
+    def add_attempt(self, key: str, mode: str, device: str | None = None,
+                    approved_at: datetime | None = None) -> int:
+        with self.engine.begin() as c:
+            return c.execute(insert(apply_attempts).values(
+                posting_key=key, mode=mode, started=now(), device=device,
+                approved_at=approved_at)).inserted_primary_key[0]
+
+    def finish_attempt(self, attempt_id: int, **values) -> None:
+        for k in ("filled", "unfilled", "screenshots"):
+            if k in values:
+                values[f"{k}_json"] = values.pop(k)
+        values = {k: (json.dumps(v) if isinstance(v, (list, dict)) else v)
+                  for k, v in values.items()}
+        with self.engine.begin() as c:
+            c.execute(update(apply_attempts).where(apply_attempts.c.id == attempt_id)
+                      .values(finished=now(), **values))
+
+    def get_attempt(self, attempt_id: int) -> dict | None:
+        with self.engine.begin() as c:
+            row = c.execute(select(apply_attempts)
+                            .where(apply_attempts.c.id == attempt_id)).first()
+        return _attempt(row) if row else None
+
+    def approve_attempt(self, attempt_id: int) -> None:
+        with self.engine.begin() as c:
+            c.execute(update(apply_attempts).where(apply_attempts.c.id == attempt_id)
+                      .values(approved_at=now()))
+
+    def attempts_for(self, key: str) -> list[dict]:
+        with self.engine.begin() as c:
+            rows = c.execute(select(apply_attempts).where(apply_attempts.c.posting_key == key)
+                             .order_by(apply_attempts.c.id.desc())).all()
+        return [_attempt(r) for r in rows]
+
+    def live_attempts_since(self, since: datetime) -> list[dict]:
+        with self.engine.begin() as c:
+            rows = c.execute(select(apply_attempts).where(apply_attempts.c.mode == "live")
+                             .where(apply_attempts.c.started >= since)).all()
+        return [_attempt(r) for r in rows]
+
+    # device tokens (the Windows filler) -----------------------------------------
+    def add_device(self, name: str, token_hash: str) -> int:
+        with self.engine.begin() as c:
+            return c.execute(insert(device_tokens).values(
+                name=name, token_hash=token_hash, created=now())).inserted_primary_key[0]
+
+    def device_by_hash(self, token_hash: str) -> dict | None:
+        with self.engine.begin() as c:
+            row = c.execute(select(device_tokens)
+                            .where(device_tokens.c.token_hash == token_hash)
+                            .where(device_tokens.c.revoked.is_(None))).first()
+            if row:
+                c.execute(update(device_tokens).where(device_tokens.c.id == row.id)
+                          .values(last_used=now()))
+        return dict(row._mapping) if row else None
+
+    def devices(self) -> list[dict]:
+        with self.engine.begin() as c:
+            rows = c.execute(select(device_tokens.c.id, device_tokens.c.name,
+                                    device_tokens.c.created, device_tokens.c.last_used,
+                                    device_tokens.c.revoked)
+                             .order_by(device_tokens.c.id)).all()
+        return [dict(r._mapping) for r in rows]
+
+    def revoke_device(self, device_id: int) -> None:
+        with self.engine.begin() as c:
+            c.execute(update(device_tokens).where(device_tokens.c.id == device_id)
+                      .values(revoked=now()))
+
+    # email (Phase 3) ------------------------------------------------------------------
+    def email_state(self, folder: str) -> dict:
+        with self.engine.begin() as c:
+            row = c.execute(select(email_state).where(email_state.c.folder == folder)).first()
+        return dict(row._mapping) if row else {"folder": folder}
+
+    def save_email_state(self, folder: str, **values) -> None:
+        with self.engine.begin() as c:
+            if c.execute(select(email_state.c.folder)
+                         .where(email_state.c.folder == folder)).first():
+                c.execute(update(email_state).where(email_state.c.folder == folder)
+                          .values(**values))
+            else:
+                c.execute(insert(email_state).values(folder=folder, **values))
+
+    def email_seen(self, message_id: str) -> bool:
+        with self.engine.begin() as c:
+            return c.execute(select(emails.c.id)
+                             .where(emails.c.message_id == message_id)).first() is not None
+
+    def add_email(self, **values) -> int:
+        with self.engine.begin() as c:
+            return c.execute(insert(emails).values(processed_at=now(), **values)
+                             ).inserted_primary_key[0]
+
+    def update_email(self, email_id: int, **values) -> None:
+        with self.engine.begin() as c:
+            c.execute(update(emails).where(emails.c.id == email_id).values(**values))
+
+    def get_email(self, email_id: int) -> dict | None:
+        with self.engine.begin() as c:
+            row = c.execute(select(emails).where(emails.c.id == email_id)).first()
+        return dict(row._mapping) if row else None
+
+    def list_emails(self, *, unreviewed: bool | None = None, limit: int = 100) -> list[dict]:
+        q = select(emails).order_by(emails.c.received_at.desc()).limit(limit)
+        if unreviewed is True:
+            q = q.where(func.coalesce(emails.c.reviewed, 0) == 0)
+        with self.engine.begin() as c:
+            return [dict(r._mapping) for r in c.execute(q).all()]
+
+    def emails_for(self, key: str) -> list[dict]:
+        with self.engine.begin() as c:
+            rows = c.execute(select(emails).where(emails.c.posting_key == key)
+                             .order_by(emails.c.received_at)).all()
+        return [dict(r._mapping) for r in rows]
+
+    def prune_snippets(self, days: int = 180) -> int:
+        from datetime import timedelta
+
+        cutoff = now() - timedelta(days=days)
+        with self.engine.begin() as c:
+            return c.execute(update(emails).where(emails.c.received_at < cutoff)
+                             .where(emails.c.snippet.is_not(None))
+                             .values(snippet=None)).rowcount
+
+    def follow_up(self, key: str) -> dict | None:
+        with self.engine.begin() as c:
+            row = c.execute(select(follow_ups).where(follow_ups.c.posting_key == key)).first()
+        return dict(row._mapping) if row else None
+
+    def add_follow_up(self, key: str, subject: str, text: str) -> None:
+        with self.engine.begin() as c:
+            c.execute(insert(follow_ups).values(posting_key=key, subject=subject,
+                                                draft_text=text, created=now(),
+                                                status="suggested"))
+
+    def set_follow_up(self, key: str, status: str) -> None:
+        with self.engine.begin() as c:
+            c.execute(update(follow_ups).where(follow_ups.c.posting_key == key)
+                      .values(status=status))
+
+    def open_follow_ups(self) -> list[dict]:
+        with self.engine.begin() as c:
+            rows = c.execute(select(follow_ups).where(follow_ups.c.status == "suggested")
+                             .order_by(follow_ups.c.created.desc())).all()
+        return [dict(r._mapping) for r in rows]
+
+    def all_applications(self) -> list[dict]:
+        with self.engine.begin() as c:
+            rows = c.execute(select(applications, postings.c.company, postings.c.title,
+                                    postings.c.url)
+                             .join(postings, postings.c.key == applications.c.posting_key)
+                             ).all()
+        return [dict(r._mapping) for r in rows]
+
+
+def _attempt(row) -> dict:
+    d = dict(row._mapping)
+    for k in ("filled_json", "unfilled_json", "screenshots_json"):
+        d[k.removesuffix("_json")] = json.loads(d.pop(k) or "[]")
+    return d
+
+
+def _ask_values(values: dict) -> dict:
+    out = dict(values)
+    for k in ("sources", "flags"):
+        if k in out:
+            out[f"{k}_json"] = json.dumps(out.pop(k) or [])
+    if "reused" in out:
+        out["reused"] = int(bool(out["reused"]))
+    return out
+
+
+def _ask(row) -> dict:
+    d = dict(row._mapping)
+    for k in ("sources_json", "flags_json"):
+        d[k.removesuffix("_json")] = json.loads(d.pop(k) or "[]")
+    d["reused"] = bool(d.get("reused"))
+    return d

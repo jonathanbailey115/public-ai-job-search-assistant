@@ -132,9 +132,12 @@ def collect_jsearch(fetcher: Fetcher, api_key: str, provider: str, queries: list
         calls += 1
         if data:
             got = parse_jsearch(data)
-            if not got and isinstance(data, dict):
-                inner = data.get("data")
+            inner = data.get("data") if isinstance(data, dict) else None
+            empty_ok = isinstance(inner, list) or (
+                isinstance(inner, dict) and isinstance(inner.get("jobs"), list))
+            if not got and isinstance(data, dict) and not empty_ok:
                 keys = sorted(inner.keys()) if isinstance(inner, dict) else type(inner).__name__
+                # (an empty "jobs" list just means no matches this week: not a problem)
                 fetcher.errors.append(f"jsearch: 0 jobs parsed for {q!r} (status "
                                       f"{data.get('status')}, data: {keys})")
             out += got

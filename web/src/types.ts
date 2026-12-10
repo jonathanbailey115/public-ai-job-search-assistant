@@ -1,7 +1,7 @@
 export type Status =
   | "new"
   | "prepared"
-  | "applied"
+  | "applied" | "assessment"
   | "interviewing"
   | "offer"
   | "rejected"
@@ -23,6 +23,7 @@ export interface Card {
   job_type: string | null;
   location_class: string | null;
   work_mode: string | null;
+  hybrid_option?: boolean;
   commute_minutes: number | null;
   needs_housing: boolean;
   housing_support: string | null;
@@ -81,6 +82,9 @@ export interface KeywordReport {
 
 export interface Job extends Card {
   description: string;
+  kit_status: "ready" | "needs_review" | "blocked" | null;
+  kit_todo: number;
+  emails: { id: number; received_at: string | null; subject: string | null; label: string | null }[];
   strengths: string[];
   gaps: string[];
   co_op_reason: string | null;

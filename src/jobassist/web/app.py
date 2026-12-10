@@ -1,8 +1,9 @@
 """Dashboard API (FastAPI) and the built React app.
 
 Every /api route except login needs the session cookie; every change (POST/PUT) also needs
-the X-CSRF-Token header from /api/me. Nothing here talks to Claude directly: regenerate,
-cover letter and "Run now" start the normal CLI in the background (see tasks.py).
+the X-CSRF-Token header from /api/me. Regenerate, cover letter and "Run now" start the
+normal CLI in the background (see tasks.py); the one direct Claude call is "Ask about this
+job" (ask.py), which answers in the request so it works during a run.
 """
 
 from __future__ import annotations
@@ -10,7 +11,9 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 import time
+from collections import defaultdict, deque
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -23,7 +26,7 @@ from sqlalchemy import func, select
 from ..config import EDITABLE, Settings, apply_overrides, parse_setting
 from ..coverletter import asks_for_cover_letter, render_letter
 from ..db import Store, applications, events, postings, scores
-from ..filters import RULES_VERSION, how_heard
+from ..filters import RULES_VERSION, how_heard, remote_signals
 from ..keyexpiry import key_status
 from ..models import Posting
 from ..profile import load_profile
@@ -38,7 +41,8 @@ from .auth import (
 )
 from .tasks import Tasks
 
-STATUSES = ["new", "prepared", "applied", "interviewing", "offer", "rejected", "skipped"]
+STATUSES = ["new", "prepared", "applied", "assessment", "interviewing", "offer", "rejected",
+            "skipped"]
 
 
 def default_static_dir() -> Path:
@@ -168,12 +172,34 @@ def png_cache_put(cache: dict, key, value: bytes) -> None:
     cache[key] = value
 
 
+class AskLimiter:
+    """At most `limit` asks per `window` seconds per session or device (protects the
+    Claude budget). In memory: a restart resets it."""
+
+    def __init__(self, limit: int = 20, window: float = 600.0):
+        self.limit, self.window = limit, window
+        self.hits: dict[str, deque] = defaultdict(deque)
+        self.lock = threading.Lock()
+
+    def allow(self, who: str) -> bool:
+        t = time.monotonic()
+        with self.lock:
+            q = self.hits[who]
+            while q and t - q[0] > self.window:
+                q.popleft()
+            if len(q) >= self.limit:
+                return False
+            q.append(t)
+            return True
+
+
 def create_app(settings: Settings, *, static_dir: Path | None = None,
                task_command: list[str] | None = None) -> FastAPI:
     store = Store(settings.db_path)
     state_dir = Path(settings.db_path).parent
     sessions = Sessions(load_secret(settings.dashboard_secret, state_dir))
     limiter = LoginLimiter()
+    ask_limiter = AskLimiter()
     tasks = Tasks(settings.db_path, state_dir / "dashboard-task.log", task_command)
     output_root = Path(settings.output_dir).resolve()
     png_cache: dict[tuple[str, float], bytes] = {}
@@ -248,8 +274,18 @@ def create_app(settings: Settings, *, static_dir: Path | None = None,
         return p
 
     def card(posting: dict, score: dict | None, app_row: dict | None) -> dict:
-        details = _json(score.get("details"), {}) if score else {}
+        details = dict(_json(score.get("details"), {}) if score else {})
         app_row = app_row or {}
+        # remote jobs whose location line was blank or vague: relabel from title/description
+        remote, hybrid = remote_signals(Posting(
+            source=posting["source"], company=posting["company"], title=posting["title"],
+            url=posting["url"], location=posting.get("location") or "",
+            description=posting.get("description") or ""))
+        if remote and (details.get("location_class") or (score or {}).get(
+                "location_class")) != "remote":
+            details.update(location_class="remote", work_mode="remote", needs_housing=False,
+                           commute_minutes=None)
+        details["hybrid_option"] = bool(details.get("hybrid_option") or hybrid)
         return {
             "key": posting["key"], "company": posting["company"], "title": posting["title"],
             "location": posting.get("location") or "", "url": posting["url"],
@@ -261,6 +297,7 @@ def create_app(settings: Settings, *, static_dir: Path | None = None,
             "location_class": details.get("location_class") or (score or {}).get(
                 "location_class"),
             "work_mode": details.get("work_mode"),
+            "hybrid_option": details["hybrid_option"],
             "commute_minutes": details.get("commute_minutes"),
             "needs_housing": bool(details.get("needs_housing")),
             "housing_support": details.get("housing_support"),
@@ -290,7 +327,8 @@ def create_app(settings: Settings, *, static_dir: Path | None = None,
             prows = {r.key: dict(r._mapping) for r in c.execute(
                 select(postings.c.key, postings.c.company, postings.c.title,
                        postings.c.location, postings.c.url, postings.c.source,
-                       postings.c.first_seen).where(postings.c.key.in_(keys))).all()} \
+                       postings.c.first_seen, func.substr(postings.c.description, 1, 3000)
+                       .label("description")).where(postings.c.key.in_(keys))).all()} \
                 if keys else {}
         out = [card(prows[k], srows.get(k), arows.get(k)) for k in keys if k in prows]
         out.sort(key=lambda x: x["first_seen"] or "", reverse=True)  # newest first...
@@ -383,6 +421,49 @@ def create_app(settings: Settings, *, static_dir: Path | None = None,
         }
 
     # ---------------------------------------------------------------- matches
+    @app.get("/api/nav")
+    def nav(s: dict = auth):
+        """Sidebar counts: new matches from the latest run, and emails waiting for you."""
+        runs = store.last_runs(1)
+        since = _iso(runs[0]["started"]) if runs else None
+        new = sum(1 for c in cards(min_score=3) if c["status"] == "new"
+                  and since and (c.get("first_seen") or "") >= since)
+        return {"new_matches": new, "inbox": len(store.list_emails(unreviewed=True)),
+                "busy": bool(tasks.busy())}
+
+    @app.post("/api/jobs/add")
+    def add_job(body: dict = Body(...), s: dict = auth):
+        """A job you found yourself (Handshake, a careers page...): store it, then score it
+        in the background. It's kept whatever the filters say."""
+        from ..models import Posting
+
+        url = str(body.get("url") or "").strip()
+        company = " ".join(str(body.get("company") or "").split())[:200]
+        title = " ".join(str(body.get("title") or "").split())[:300]
+        if not re.match(r"^https?://[^\s/]+\.[^\s]+$", url):
+            raise HTTPException(400, "Paste the job's link (starting with https://).")
+        if not company or not title:
+            raise HTTPException(400, "Company and job title are needed.")
+        p = Posting(source="manual", company=company, title=title, url=url,
+                    location=" ".join(str(body.get("location") or "").split())[:200],
+                    description=str(body.get("description") or "").strip()[:50000])
+        existed = not store.add_posting_if_new(p)
+        if existed and p.description:
+            store.save_enrichment(p.key, p.description)
+        store.ensure_application(p.key)
+        if body.get("applied"):
+            store.set_status(p.key, "applied", "added by hand; you'd already applied")
+        try:
+            task = _start(f"Add job ({company[:20]})", ["add-job", p.key])
+        except HTTPException:  # a run is going: save now, score from the job page later
+            return {"key": p.key, "existed": existed, "ok": True, "scored": False}
+        return {"key": p.key, "existed": existed, "scored": True, **task}
+
+    @app.post("/api/jobs/{key}/score")
+    def score_one(key: str, s: dict = auth):
+        posting_or_404(key)
+        return _start(f"Score ({key[:6]})", ["add-job", key])
+
     @app.get("/api/matches")
     def matches(min_score: int = 1, s: dict = auth):
         return {"items": cards(min_score=min_score)}
@@ -429,6 +510,12 @@ def create_app(settings: Settings, *, static_dir: Path | None = None,
             "history": [{"ts": _iso(e["ts"]), "status": e["status"], "note": e["note"]}
                         for e in store.events_for(key)],
             "statuses": STATUSES,
+            "kit_status": (store.get_kit(key) or {}).get("status"),
+            "kit_todo": sum(1 for f in (store.get_kit(key) or {}).get("fields") or []
+                            if f.get("status") not in ("ok", "approved")),
+            "emails": [{"id": e["id"], "received_at": _iso(e.get("received_at")),
+                        "subject": e.get("subject"), "label": e.get("label")}
+                       for e in store.emails_for(key)],
             "task": task_status(lines=0),
         })
         return c
@@ -551,6 +638,47 @@ def create_app(settings: Settings, *, static_dir: Path | None = None,
         posting_or_404(key)
         return _start(f"Cover letter ({key[:6]})", ["cover-letter", key])
 
+    # ---------------------------------------------------------------- ask about this job
+    from .. import ask as ask_mod
+
+    def _ask(key: str, body: dict, who: str, device_name: str | None = None) -> dict:
+        posting_or_404(key)
+        try:
+            ask_mod.validate(body.get("question"), body.get("char_limit"))
+        except ask_mod.AskError as e:
+            raise HTTPException(e.status, str(e)) from None
+        if not ask_limiter.allow(who):
+            raise HTTPException(429, "Too many questions in 10 minutes. Wait a few minutes.")
+        try:
+            return ask_mod.ask_question(store, eff_settings(), profile(), key,
+                                        body.get("question"), body.get("char_limit"),
+                                        fresh=bool(body.get("fresh")), device=device_name)
+        except ask_mod.AskError as e:
+            raise HTTPException(e.status, str(e)) from None
+
+    def _edit_ask(ask_id: int, body: dict) -> dict:
+        answer = body.get("answer")
+        if answer is not None and not isinstance(answer, str):
+            raise HTTPException(400, "answer must be text")
+        try:
+            return ask_mod.edit_ask(store, ask_id, answer=answer,
+                                    approve=bool(body.get("approve")), profile=profile())
+        except ask_mod.AskError as e:
+            raise HTTPException(e.status, str(e)) from None
+
+    @app.post("/api/jobs/{key}/ask")
+    def job_ask(key: str, body: dict = Body(...), s: dict = auth):
+        return _ask(key, body, "dashboard")  # one counter, however many logins
+
+    @app.get("/api/jobs/{key}/asks")
+    def job_asks(key: str, s: dict = auth):
+        posting_or_404(key)
+        return {"items": [ask_mod.ask_view(a) for a in store.asks_for(key)]}
+
+    @app.post("/api/asks/{ask_id}")
+    def ask_edit(ask_id: int, body: dict = Body(...), s: dict = auth):
+        return _edit_ask(ask_id, body)
+
     # ---------------------------------------------------------------- runs
     @app.post("/api/run")
     def run_now(s: dict = auth):
@@ -586,6 +714,315 @@ def create_app(settings: Settings, *, static_dir: Path | None = None,
                  for c in prof.certifications.values()]
         return {"contact": prof.contact, "entries": entries, "skills": skills,
                 "answers": answers, "certifications": certs}
+
+    # ---------------------------------------------------------------- applying
+    from ..applykit import blocked_reason as kit_blocked
+    from ..applykit import kit_status, modes_for, norm_question
+
+    def kit_view(key: str) -> dict:
+        row = posting_or_404(key)
+        kit = store.get_kit(key)
+        app_row = store.get_application(key) or {}
+        files = {"resume": bool(safe_file(app_row.get("resume_path"))),
+                 "cover_letter": bool(safe_file(app_row.get("cover_letter_path")))}
+        out = {"key": key, "company": row["company"], "title": row["title"],
+               "posting_url": row["url"], "files": files, "kit": None,
+               "autosubmit_enabled": eff_settings().apply_autosubmit,
+               "status": app_row.get("status") or "new", "attempts": []}
+        if kit:
+            out["kit"] = {k: _iso(v) if isinstance(v, datetime) else v
+                          for k, v in kit.items()}
+            out["modes"] = modes_for(kit["ats"], autosubmit_enabled=out["autosubmit_enabled"],
+                                     captcha=kit.get("captcha"))
+            out["attempts"] = [{**a, "started": _iso(a["started"]),
+                                "finished": _iso(a.get("finished")),
+                                "approved_at": _iso(a.get("approved_at"))}
+                               for a in store.attempts_for(key)[:10]]
+        return out
+
+    @app.get("/api/apply/{key}")
+    def apply_get(key: str, s: dict = auth):
+        return kit_view(key)
+
+    @app.post("/api/apply/{key}/build")
+    def apply_build(key: str, s: dict = auth):
+        posting_or_404(key)
+        return _start(f"Apply kit ({key[:6]})", ["apply-kit", key])
+
+    @app.post("/api/apply/{key}/field")
+    def apply_field(key: str, body: dict = Body(...), s: dict = auth):
+        posting_or_404(key)
+        kit = store.get_kit(key)
+        if kit is None:
+            raise HTTPException(404, "Build the apply kit first.")
+        fid = str(body.get("id") or "")
+        f = next((x for x in kit["fields"] if x["id"] == fid), None)
+        if f is None:
+            raise HTTPException(404, "No such field.")
+        if "value" in body:
+            value = body["value"]
+            value = None if value in (None, "") else str(value)[:8000]
+            if f["options"] and value is not None and value not in f["options"]:
+                raise HTTPException(400, "Pick one of the form's options.")
+            if value != f.get("value"):
+                f["flags"] = []  # the user rewrote it; their words
+            f["value"] = value
+        if body.get("approve"):
+            if f.get("value") in (None, "") and f.get("required"):
+                raise HTTPException(400, "Fill in an answer before approving.")
+            f["status"] = "approved"
+            f["note"] = "Approved by you"
+            if f["kind"] in ("custom", "manual") and f.get("value"):
+                store.remember_answer(norm_question(f["label"]), f["label"], f["value"])
+        elif "value" in body and (f["status"] == "approved"
+                                  or (f["status"] == "needs_you" and f.get("value"))):
+            f["status"] = "needs_review"
+        store.save_kit(key, kit, kit_status(kit["fields"]), kit_blocked(kit["fields"]))
+        return kit_view(key)
+
+    @app.post("/api/apply/{key}/submitted")
+    def apply_submitted(key: str, s: dict = auth):
+        posting_or_404(key)
+        store.set_status(key, "applied", "you applied (dashboard)")
+        return {"ok": True, "status": "applied"}
+
+    @app.post("/api/apply/{key}/dry-run")
+    def apply_dry_run(key: str, s: dict = auth):
+        from ..autosubmit import Refused, preflight
+
+        posting_or_404(key)
+        try:
+            preflight(store, eff_settings(), key)
+        except Refused as e:
+            raise HTTPException(400, str(e)) from None
+        return _start(f"Dry run ({key[:6]})", ["apply-dry-run", key])
+
+    @app.post("/api/apply/{key}/approve-submit")
+    def apply_approve_submit(key: str, body: dict = Body(...), s: dict = auth):
+        from ..autosubmit import Refused, check_live_allowed
+
+        posting_or_404(key)
+        try:
+            attempt = int(body.get("attempt"))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Which dry run?") from None
+        dry = store.get_attempt(attempt)
+        if not dry or dry["posting_key"] != key:
+            raise HTTPException(404, "No such dry run.")
+        store.approve_attempt(attempt)
+        try:
+            check_live_allowed(store, eff_settings(), key, attempt)
+        except Refused as e:
+            raise HTTPException(400, str(e)) from None
+        return _start(f"Submit ({key[:6]})", ["apply-submit", key, str(attempt)])
+
+    @app.get("/api/apply/{key}/shot/{attempt}/{name}.png")
+    def apply_shot(key: str, attempt: int, name: str, s: dict = auth):
+        if name not in ("filled", "before-submit", "after-submit"):
+            raise HTTPException(404)
+        root = (state_dir / "apply").resolve()
+        path = (root / key / str(attempt) / f"{name}.png").resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            raise HTTPException(404)
+        return FileResponse(path, media_type="image/png")
+
+    # devices (the Windows filler) -------------------------------------------------
+    import hashlib
+    import secrets
+
+    def _hash_token(token: str) -> str:
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    @app.get("/api/devices")
+    def devices_list(s: dict = auth):
+        return {"items": [{**d, "created": _iso(d["created"]),
+                           "last_used": _iso(d.get("last_used")),
+                           "revoked": _iso(d.get("revoked"))} for d in store.devices()]}
+
+    @app.post("/api/devices")
+    def devices_add(body: dict = Body(default={}), s: dict = auth):
+        name = (str(body.get("name") or "").strip() or "Windows PC")[:60]
+        token = "jaf_" + secrets.token_urlsafe(32)
+        store.add_device(name, _hash_token(token))
+        return {"ok": True, "name": name, "token": token}  # shown once, never stored
+
+    @app.delete("/api/devices/{device_id}")
+    def devices_revoke(device_id: int, s: dict = auth):
+        store.revoke_device(device_id)
+        return {"ok": True}
+
+    def require_device(request: Request) -> dict:
+        h = request.headers.get("Authorization") or ""
+        if not h.startswith("Bearer "):
+            raise HTTPException(401, "Missing device token.")
+        dev = store.device_by_hash(_hash_token(h[7:].strip()))
+        if dev is None:
+            raise HTTPException(401, "Unknown or revoked device token.")
+        return dev
+
+    device = Depends(require_device)
+
+    @app.get("/api/device/kits")
+    def device_kits(d: dict = device):
+        items = []
+        statuses = store.kit_statuses()
+        for key, st in statuses.items():
+            row = store.get_posting(key) or {}
+            kit = store.get_kit(key) or {}
+            app_status = (store.get_application(key) or {}).get("status")
+            if app_status in ("applied", "skipped", "rejected"):
+                continue
+            items.append({"key": key, "status": st, "company": row.get("company"),
+                          "title": row.get("title"),
+                          "modes": modes_for(kit.get("ats", "other"), autosubmit_enabled=False,
+                                             captcha=kit.get("captcha"))})
+        return {"items": items}
+
+    @app.get("/api/device/kit/{key}")
+    def device_kit(key: str, d: dict = device):
+        v = kit_view(key)
+        if v["kit"] is None:
+            raise HTTPException(404, "No apply kit for this job yet.")
+        kit = v["kit"]
+        return {"key": key, "company": v["company"], "title": v["title"],
+                "ats": kit["ats"], "form_url": kit["form_url"], "status": kit["status"],
+                "fields": kit["fields"],
+                "modes": modes_for(kit["ats"], autosubmit_enabled=False,
+                                   captcha=kit.get("captcha")),
+                "files": {"resume": f"/api/device/file/{key}/resume.pdf"
+                          if v["files"]["resume"] else None,
+                          "cover_letter": f"/api/device/file/{key}/cover-letter.pdf"
+                          if v["files"]["cover_letter"] else None},
+                "file_names": {"resume": _download_name(key, "resume"),
+                               "cover_letter": _download_name(key, "cover-letter")}}
+
+    @app.get("/api/device/file/{key}/{kind}.pdf")
+    def device_file(key: str, kind: str, d: dict = device):
+        if kind not in ("resume", "cover-letter"):
+            raise HTTPException(404)
+        return FileResponse(_file_for(key, "resume" if kind == "resume" else "cover"),
+                            media_type="application/pdf")
+
+    @app.post("/api/device/attempt/{key}")
+    def device_attempt(key: str, body: dict = Body(...), d: dict = device):
+        posting_or_404(key)
+        if body.get("submitted"):
+            store.set_status(key, "applied", f"you submitted it after filling on {d['name']}")
+            return {"ok": True}
+        aid = store.add_attempt(key, "local_fill", device=d["name"])
+        store.finish_attempt(
+            aid, outcome="filled", filled=[str(x)[:200] for x in body.get("filled") or []],
+            unfilled=[str(x)[:200] for x in (body.get("unfilled") or [])
+                      + (body.get("skipped") or [])],
+            values_hash=str(body.get("values_hash") or "")[:32])
+        if body.get("captcha") is not None:
+            store.set_kit_captcha(key, bool(body["captcha"]))
+        return {"ok": True}
+
+    @app.post("/api/device/ask")
+    def device_ask(body: dict = Body(...), d: dict = device):
+        return _ask(str(body.get("key") or ""), body, f"d:{d['id']}", d["name"])
+
+    @app.post("/api/device/asks/{ask_id}")
+    def device_ask_edit(ask_id: int, body: dict = Body(...), d: dict = device):
+        return _edit_ask(ask_id, body)
+
+    @app.get("/api/device/jobs")
+    def device_jobs(url: str = "", d: dict = device):
+        """Jobs matching the page the browser helper is on, best first."""
+        return {"items": ask_mod.match_jobs(store, url[:4000])}
+
+    @app.get("/api/device/version")
+    def device_version(d: dict = device):
+        return {"extension": ask_mod.EXTENSION_VERSION}
+
+    @app.get("/api/device/recent-jobs")
+    def device_recent_jobs(d: dict = device):
+        return {"items": ask_mod.recent_jobs(store)}
+
+    # ---------------------------------------------------------------- email inbox
+    from ..mail import LABEL_STATUS, mail_configured, target_status
+
+    def email_view(e: dict) -> dict:
+        row = store.get_posting(e["posting_key"]) if e.get("posting_key") else None
+        return {"id": e["id"], "received_at": _iso(e.get("received_at")),
+                "from_name": e.get("from_name"), "from_domain": e.get("from_domain"),
+                "subject": e.get("subject"), "snippet": e.get("snippet"),
+                "label": e.get("label"), "confidence": e.get("confidence"),
+                "evidence": e.get("evidence"), "deadline": e.get("deadline"),
+                "action_needed": e.get("action_needed"), "posting_key": e.get("posting_key"),
+                "company": (row or {}).get("company"), "title": (row or {}).get("title"),
+                "applied_status": e.get("applied_status"),
+                "reviewed": bool(e.get("reviewed"))}
+
+    @app.get("/api/inbox")
+    def inbox(s: dict = auth):
+        eff = eff_settings()
+        state = store.email_state(eff.mail_folder)
+        fups = []
+        for f in store.open_follow_ups():
+            row = store.get_posting(f["posting_key"]) or {}
+            fups.append({"key": f["posting_key"], "company": row.get("company"),
+                         "title": row.get("title"), "subject": f["subject"],
+                         "text": f["draft_text"], "created": _iso(f["created"])})
+        all_apps = store.all_applications()
+        apps = [{"key": a["posting_key"], "label": f"{a['company']} - {a['title']}"}
+                for a in all_apps if a.get("status") not in ("new", "skipped")]
+        from datetime import timedelta as _td
+        due = sorted(((a["applied_at"] + _td(days=eff.follow_up_days), a) for a in all_apps
+                      if a.get("status") == "applied" and a.get("applied_at")
+                      and not store.follow_up(a["posting_key"])), key=lambda x: x[0])
+        next_due = ({"key": due[0][1]["posting_key"], "company": due[0][1]["company"],
+                     "title": due[0][1]["title"], "due": _iso(due[0][0])} if due else None)
+        return {"configured": mail_configured(eff),
+                "last_checked": _iso(state.get("last_checked")),
+                "last_error": state.get("last_error"),
+                "unsure": [email_view(e) for e in store.list_emails(unreviewed=True)],
+                "recent": [email_view(e) for e in store.list_emails(limit=50)],
+                "follow_ups": fups, "applications": apps, "next_follow_up": next_due}
+
+    @app.post("/api/inbox/check")
+    def inbox_check(s: dict = auth):
+        if not mail_configured(eff_settings()):
+            raise HTTPException(400, "Email isn't set up yet (GMAIL_IMAP_USER and "
+                                     "GMAIL_IMAP_APP_PASSWORD in .env).")
+        return _start("Check email", ["mail-check"])
+
+    @app.post("/api/inbox/{email_id}/resolve")
+    def inbox_resolve(email_id: int, body: dict = Body(...), s: dict = auth):
+        e = store.get_email(email_id)
+        if e is None:
+            raise HTTPException(404)
+        action = str(body.get("action") or "")
+        if action == "not_job":
+            store.update_email(email_id, reviewed=1, label="other", snippet=None)
+            return {"ok": True}
+        if action == "dismiss":
+            store.update_email(email_id, reviewed=1)
+            return {"ok": True}
+        if action != "confirm":
+            raise HTTPException(400, "action must be confirm, dismiss or not_job")
+        label = str(body.get("label") or e["label"])
+        key = str(body.get("posting_key") or e.get("posting_key") or "")
+        changes: dict = {"reviewed": 1, "label": label}
+        if key:
+            posting_or_404(key)
+            changes["posting_key"] = key
+            if label in LABEL_STATUS:
+                cur = (store.get_application(key) or {}).get("status") or "new"
+                new = target_status(cur, label)
+                if new:
+                    store.set_status(key, new, f"from email: {(e.get('subject') or '')[:120]}")
+                    changes["applied_status"] = new
+        store.update_email(email_id, **changes)
+        return {"ok": True}
+
+    @app.post("/api/follow-ups/{key}/{action}")
+    def follow_up_action(key: str, action: str, s: dict = auth):
+        if action not in ("dismiss", "copied"):
+            raise HTTPException(404)
+        store.set_follow_up(key, "dismissed" if action == "dismiss" else "copied")
+        return {"ok": True}
 
     # ---------------------------------------------------------------- settings
     @app.get("/api/settings")

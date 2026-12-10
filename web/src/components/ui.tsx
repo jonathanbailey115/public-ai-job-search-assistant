@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Check, CircleAlert, CircleCheck, Copy, FileText, Mail, X } from "lucide-react";
 import type { Card, Status, Task } from "../types";
 import { FAMILY, pay, place, when } from "../format";
-import { go } from "../router";
 
-export function ScoreBox({ score }: { score: number | null }) {
+export function ScoreBox({ score, size }: { score: number | null; size?: "sm" | "lg" }) {
+  const tone = (score ?? 0) >= 5 ? "top" : (score ?? 0) >= 4 ? "hi" : "";
   return (
-    <div className={`score s${score ?? 0}`} title="Match score (1-5)">
-      <span>{score ?? "–"}<small>/5</small></span>
+    <div className={`score ${tone} ${size ?? ""}`} title="Match score (1-5)">
+      {score ?? "–"}{size !== "sm" && <small>/5</small>}
     </div>
   );
 }
@@ -22,43 +23,33 @@ export function CoopBadge({ coop }: { coop: string | null }) {
   return <span className={`badge ${cls}`} title="Internship-for-credit check (rules in profile.yaml co_op block)">{label}</span>;
 }
 
-export function JobMeta({ c }: { c: Card }) {
+export function HousingBadge({ c }: { c: Card }) {
+  if (!c.needs_housing) return null;
+  return c.housing_support === "offered"
+    ? <span className="badge good">Housing help</span>
+    : <span className="badge warn">No housing mentioned</span>;
+}
+
+/** Co-op, place, housing, pay and field tags for a job. */
+export function JobMeta({ c, field = true, payTag = true }: { c: Card; field?: boolean; payTag?: boolean }) {
   const p = pay(c);
   return (
-    <div className="meta">
+    <div className="tags">
       <CoopBadge coop={c.co_op} />
-      <span className={`badge ${c.location_class === "remote" ? "info" : ""}`}>{place(c)}</span>
-      {c.needs_housing && (
-        <span className={`badge ${c.housing_support === "offered" ? "good" : "warn"}`}>
-          {c.housing_support === "offered" ? "Housing help" : "No housing mentioned"}
-        </span>
-      )}
-      {p && <span className={`badge ${c.pay_note === "below preferred" ? "warn" : ""}`}>{p}</span>}
-      {c.role_family && c.role_family !== "other" && (
-        <span className="badge purple">{FAMILY[c.role_family] ?? c.role_family}</span>
-      )}
+      <span className={`tag ${c.location_class === "remote" ? "info" : ""}`}>{place(c)}</span>
+      <HousingBadge c={c} />
+      {payTag && p && <span className={`tag mono ${c.pay_note === "below preferred" ? "warn" : ""}`}>{p}</span>}
+      {field && c.role_family && c.role_family !== "other" && <span className="tag">{FAMILY[c.role_family] ?? c.role_family}</span>}
     </div>
   );
 }
 
-export function JobCard({ c }: { c: Card }) {
+export function DocBadges({ c }: { c: Pick<Card, "has_resume" | "has_cover_letter"> }) {
   return (
-    <button className="job-card" onClick={() => go(`job/${c.key}`)}>
-      <div className="top">
-        <ScoreBox score={c.score} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="title">{c.title}</div>
-          <div className="company">{c.company} · {c.location || "location not listed"}</div>
-        </div>
-        <StatusBadge status={c.status} />
-      </div>
-      {c.reason && <div className="reason">{c.reason}</div>}
-      <JobMeta c={c} />
-      <div className="meta">
-        {c.has_resume && <span className="badge info">Resume ready</span>}
-        {c.has_cover_letter && <span className="badge info">Cover letter</span>}
-      </div>
-    </button>
+    <>
+      {c.has_resume && <span className="badge info"><FileText size={12} />Resume ready</span>}
+      {c.has_cover_letter && <span className="badge info"><Mail size={12} />Cover letter</span>}
+    </>
   );
 }
 
@@ -67,7 +58,12 @@ export function Toast({ msg, bad, onDone }: { msg: string; bad?: boolean; onDone
     const t = setTimeout(onDone, 4500);
     return () => clearTimeout(t);
   }, [msg, onDone]);
-  return <div className={`toast ${bad ? "bad" : ""}`} role="status">{msg}</div>;
+  return (
+    <div className={`toast ${bad ? "bad" : ""}`} role="status">
+      {bad ? <CircleAlert size={16} color="var(--bad)" /> : <CircleCheck size={16} color="var(--accent)" />}
+      <span>{msg}</span>
+    </div>
+  );
 }
 
 export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
@@ -79,31 +75,48 @@ export function Modal({ title, children, onClose }: { title: string; children: R
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <h2>{title}</h2>
-        {children}
+        <div className="modal-head">
+          <h2>{title}</h2>
+          <button className="btn ghost small icon" style={{ marginLeft: "auto" }} onClick={onClose} aria-label="Close"><X size={16} /></button>
+        </div>
+        <div className="modal-body">{children}</div>
       </div>
     </div>
   );
 }
 
-export function CopyButton({ text }: { text: string }) {
+/** Copy to the clipboard. The dashboard is plain http, where browsers block the modern
+ * clipboard API, so use the older selection-based copy there. */
+export async function copyText(text: string): Promise<boolean> {
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.top = "-1000px";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { ok = false; }
+  document.body.removeChild(ta);
+  if (!ok) window.prompt("Copy:", text);
+  return ok;
+}
+
+export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
   return (
-    <button
-      className="btn small ghost copy"
-      title="Copy"
+    <button className={`btn small ghost ${done ? "copy-done" : ""}`} title="Copy to clipboard"
       onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-        } catch {
-          // http (not https) pages may block the clipboard API; fall back to a prompt
-          window.prompt("Copy:", text);
-        }
+        if (!(await copyText(text))) return;  // fell back to the prompt: nothing to confirm
         setDone(true);
         setTimeout(() => setDone(false), 1200);
-      }}
-    >
-      {done ? "Copied" : "Copy"}
+      }}>
+      {done ? <Check size={14} /> : <Copy size={14} />}{done ? "Copied" : label}
     </button>
   );
 }
@@ -113,9 +126,9 @@ export function Loading() {
 }
 
 /** "Running · 12 min" while a run (or a resume / cover-letter job) is going, otherwise
- * "Idle · last run 3 h ago". Used on Today and on the job Review page. */
-export function RunStatus({ task, active, lastRun, onClick }: {
-  task: Task | null; active: boolean; lastRun?: string | null; onClick?: () => void;
+ * "Idle · last run 3 h ago". Used on Today and on the job page. */
+export function RunStatus({ task, active, lastRun, onClick, small }: {
+  task: Task | null; active: boolean; lastRun?: string | null; onClick?: () => void; small?: boolean;
 }) {
   const [, tick] = useState(0);
   useEffect(() => {
@@ -131,10 +144,11 @@ export function RunStatus({ task, active, lastRun, onClick }: {
     ? `Running${mins != null ? ` · ${mins < 1 ? "just started" : `${mins} min`}` : ""}`
     : `Idle${finished ? ` · last run ${when(finished)}` : ""}`;
   const title = active ? (what ? `${what} in progress` : "A run is in progress") : "No run in progress";
-  const body = <><span className={`dot ${active ? "on" : ""}`} /> <span>{text}</span></>;
+  const cls = `runpill ${active ? "running" : ""} ${small ? "sm" : ""}`;
+  const body = <><span className="dot" /><span>{text}</span></>;
   return onClick
-    ? <button className="btn run-status" onClick={onClick} title={title}>{body}</button>
-    : <span className="run-status" title={title}>{body}</span>;
+    ? <button className={cls} onClick={onClick} title={`${title}. Click to show the log.`}>{body}</button>
+    : <span className={cls} role="status" title={title}>{body}</span>;
 }
 
 /** Page-1 image of a PDF; if the image can't be made, show the PDF itself or a clear note. */

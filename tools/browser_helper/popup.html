@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Job Search Assistant</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="popup">
+  <header>
+    <img src="icon128.png" alt="" width="18" height="18">
+    <span class="brand">Job Search Assistant</span>
+    <a href="#" id="options" class="muted small">Options</a>
+  </header>
+
+  <div id="setup" class="panel hidden">
+    <p>Paste a device token first (dashboard: Settings → Devices → Add device).</p>
+    <button id="open-options" class="primary">Open Options</button>
+  </div>
+
+  <div id="update" class="panel update hidden">
+    <b>Update available</b> <span id="update-ver"></span><br>
+    Run <code>git pull</code> in the folder you cloned the repo into, then open your
+    browser's extensions page and click &#x21bb; (reload) on this extension.
+  </div>
+  <main id="main">
+    <label for="job">Job</label>
+    <select id="job"><option value="">Loading jobs…</option></select>
+    <div id="job-note" class="muted small"></div>
+
+    <label for="question">Question</label>
+    <textarea id="question" rows="3" placeholder="Select a question on the form and right-click “Ask Job Search”, or paste it here"></textarea>
+
+    <div class="row">
+      <label for="limit" class="inline">Character limit</label>
+      <input id="limit" type="number" min="50" max="10000" placeholder="none">
+      <span id="limit-note" class="muted small"></span>
+      <button id="ask" class="primary push">Ask</button>
+    </div>
+
+    <div id="status" class="status hidden"></div>
+
+    <section id="result" class="panel hidden">
+      <div class="row">
+        <span class="label">Answer</span>
+        <span id="reused" class="pill hidden">From your saved answers</span>
+        <span id="approved" class="pill ok hidden">Saved</span>
+        <span id="count" class="muted small push"></span>
+      </div>
+      <textarea id="answer" rows="8"></textarea>
+      <div id="cannot" class="muted small hidden"></div>
+      <ul id="flags" class="flags hidden"></ul>
+      <div class="row buttons">
+        <button id="insert" class="primary" title="Fills the box that is focused on the form">Insert</button>
+        <button id="copy">Copy</button>
+        <button id="approve">Approve &amp; save</button>
+        <button id="fresh">Write a new one</button>
+      </div>
+      <p class="muted small hint">Insert fills the answer box you clicked on the form before opening this. It never submits: you check the form and submit yourself.</p>
+    </section>
+  </main>
+  <script src="api.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

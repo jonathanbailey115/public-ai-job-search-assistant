@@ -122,6 +122,7 @@ def test_today_matches_and_review(client):
     assert "Alex_Example_Resume" in dl.headers["content-disposition"]
     png = client.get(f"/api/jobs/{top['key']}/resume.png")
     assert png.status_code == 200 and png.content.startswith(b"\x89PNG")
+    # no AI in this run, so no cover letter was forced
     assert client.get(f"/api/jobs/{top['key']}/cover-letter.pdf").status_code == 404
     assert client.get("/api/jobs/nope").status_code == 404
 
@@ -313,3 +314,20 @@ def test_pillow_is_a_declared_dependency():
 
     deps = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())
     assert any(d.lower().startswith("pillow") for d in deps["project"]["dependencies"])
+
+
+def test_card_relabels_remote_title(client, seeded):
+    from jobassist.models import Posting
+
+    _s, store, _sum = seeded
+    p = Posting(source="jsearch", company="Progressive Technology",
+                title="Remote QA / Software Testing Intern (No Experience Required)",
+                location="", url="https://example.com/remote-qa",
+                description="Test web apps. This role is remote or hybrid.")
+    store.add_posting_if_new(p)
+    store.add_score(p.key, kept=1, score=4, reason="x", co_op="check", model="heuristic",
+                    rules_version=1, details={"location_class": "other", "needs_housing": True})
+    login(client)
+    card = next(c for c in client.get("/api/matches").json()["items"] if c["key"] == p.key)
+    assert card["location_class"] == "remote" and card["needs_housing"] is False
+    assert card["hybrid_option"] is True

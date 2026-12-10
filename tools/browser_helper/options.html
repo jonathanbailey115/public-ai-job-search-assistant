@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Job Search Assistant helper: Options</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="page">
+  <header>
+    <img src="icon128.png" alt="" width="28" height="28">
+    <h1>Job Search Assistant helper</h1>
+  </header>
+  <p class="muted">Connects this browser to your dashboard so you can ask about application
+    questions from the form. The server must be reachable from this computer
+    (same network, VPN or Tailscale).</p>
+
+  <div class="panel">
+    <label for="server">Dashboard address</label>
+    <input id="server" type="url" placeholder="http://YOUR-SERVER:8800">
+
+    <label for="token">Device token</label>
+    <input id="token" type="password" autocomplete="off" placeholder="Paste the token from Settings → Devices → Add device">
+    <p class="muted small">Dashboard → Settings → Devices → Add device (name it e.g. “My laptop”),
+      then copy the token. It's shown only once and stays on this computer.</p>
+
+    <div class="row">
+      <button id="save" class="primary">Save</button>
+      <button id="test">Test connection</button>
+    </div>
+    <div id="status" class="status hidden"></div>
+  </div>
+  <script src="api.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

@@ -73,7 +73,7 @@ def test_enrich_greenhouse_and_cache():
     e = Enricher(store, fetcher)
     assert e.enrich(p) and "Pay: $14/hr" in p.description
     assert e.stats.fetched == 1
-    # the enriched text re-runs the filters: $14/hr is under his $15 floor
+    # the enriched text re-runs the filters: $14/hr is under the $15 floor
     assert not apply_filters(p, today=TODAY).keep
 
     again = simplify()

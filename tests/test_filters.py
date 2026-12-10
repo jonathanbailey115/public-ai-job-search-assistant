@@ -331,3 +331,52 @@ def test_simplify_placeholder_text_never_classifies():
     p = _posting("Acme", "Summer Intern", "Remote", "https://x.y/1", "Summer 2027",
                  "Data Science, AI & Machine Learning Internship Roles", 2, "")
     assert classify_role(p) == "other"
+
+
+def test_remote_in_title_blank_location():
+    from jobassist.filters import classify_location, work_mode
+
+    p = P("Remote QA / Software Testing Intern (No Experience Required)", location="",
+          description="Summer internship testing web apps.", employment_type="Intern")
+    assert classify_location(p)[0] == "remote"
+    assert work_mode(p) == "remote"
+    assert apply_filters(p, today=TODAY).needs_housing is False
+
+
+def test_remote_or_hybrid_text():
+    from jobassist.filters import remote_signals
+
+    p = P("QA Intern", location="Chicago, IL",
+          description="This internship can be remote or hybrid from our Chicago office.")
+    assert remote_signals(p) == (True, True)
+    f = apply_filters(p, today=TODAY)
+    assert f.location_class == "remote" and f.hybrid_option is True
+
+
+def test_not_remote_negation():
+    from jobassist.filters import remote_signals
+
+    p = P("QA Intern", location="Dallas, TX",
+          description="This is not a remote position. Work from our Dallas office.")
+    assert remote_signals(p) == (False, False)
+
+
+@pytest.mark.parametrize("text", [
+    "We do not offer remote work. Work from our office.",
+    "This is not a work from home position.",
+    "Remote work is unavailable for this role.",
+    "Occasional remote work may be allowed after training.",
+])
+def test_remote_negations(text):
+    from jobassist.filters import remote_signals
+
+    assert remote_signals(P("IT Intern", location="Springfield, IL", description=text))[0] is False
+
+
+def test_hybrid_cloud_is_not_a_hybrid_option():
+    from jobassist.filters import remote_signals
+
+    p = P("Remote IT Intern", location="", description="Help manage hybrid cloud infrastructure.")
+    assert remote_signals(p) == (True, False)
+    p = P("Remote IT Intern", location="", description="Hybrid schedule available near Austin.")
+    assert remote_signals(p) == (True, True)

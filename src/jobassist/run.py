@@ -311,8 +311,8 @@ def filter_details(f) -> dict:
     """What the dashboard shows about a posting's filters (stored with each score)."""
     return {k: getattr(f, k) for k in (
         "job_type", "location_class", "commute_minutes", "role_family", "needs_housing",
-        "work_mode", "housing_support", "nearby_state", "pay_min_hourly", "pay_max_hourly",
-        "pay_note")}
+        "work_mode", "hybrid_option", "housing_support", "nearby_state", "pay_min_hourly",
+        "pay_max_hourly", "pay_note")}
 
 
 def make_filters(settings: Settings, profile: Profile, commute):
@@ -650,8 +650,43 @@ def run_pipeline(settings: Settings, *, dry_run: bool = False, fixtures: Path | 
     for p, f, _coop, result in top[: settings.max_tailored_per_run]:
         summary.matches.append(prepare_application(
             p, f, result, profile=profile, settings=settings, store=store, ai=ai,
-            out_dir=out_dir, use_rendercv=use_rendercv, errors=summary.errors))
+            out_dir=out_dir, use_rendercv=use_rendercv, errors=summary.errors,
+            force_cover_letter=result.score >= 4 and ai.ok))
         summary.prepared += 1
+
+    # apply kits for the new resumes: the form's questions and drafted answers ------------
+    made = [s[0] for s in top[: settings.max_tailored_per_run]]
+    if made and not dry_run:
+        kit_fetcher = None if fixtures else Fetcher(settings.http_delay_seconds)
+        try:
+            for p in made:
+                try:
+                    build_kit_for(p, store=store, settings=settings, profile=profile,
+                                  claude=ai.claude if ai.ok else None, fetcher=kit_fetcher,
+                                  fetch=kit_fetcher is not None)
+                    summary.kits += 1
+                except AuthFailed:
+                    ai.auth_failed()
+                except Exception as e:  # a kit problem never stops the run
+                    summary.errors.append(f"apply kit {p.company}: {type(e).__name__}")
+                    log.exception("apply kit failed")
+        finally:
+            if kit_fetcher is not None:
+                kit_fetcher.close()
+
+    # email: read the job inbox (read-only), update statuses, suggest follow-ups ---------
+    if not dry_run and not fixtures:
+        from .mail import mail_configured, run_mail_step
+
+        if mail_configured(settings):
+            try:
+                summary.mail = run_mail_step(settings, store, profile,
+                                             ai.claude if ai.ok else None)
+            except AuthFailed:
+                ai.auth_failed()
+            except Exception as e:
+                summary.errors.append(f"email check: {type(e).__name__}: {e}"[:200])
+                log.exception("email step failed")
 
     summary.cost_usd = budget.spent
     summary.month_cost_usd = budget.month_spent + budget.spent
@@ -728,7 +763,8 @@ def cmd_tailor_one(settings: Settings, key: str, use_ai: bool, use_rendercv: boo
     m = prepare_application(p, f, result, profile=profile, settings=settings, store=store,
                             ai=ai, out_dir=output_dir_for(settings.output_dir, date.today()),
                             use_rendercv=use_rendercv, errors=errors,
-                            force_cover_letter=bool(app.get("cover_letter_text")))
+                            force_cover_letter=bool(app.get("cover_letter_text"))
+                            or ((result.score or 0) >= 4 and ai.ok))
     print(f"Resume ready: {m.pdf}" + (f"; cover letter: {m.cover_letter}"
                                        if m.cover_letter else ""))
     print(f"Claude cost ${budget.spent:.3f}")
@@ -752,6 +788,89 @@ def cmd_cover_letter(settings: Settings, key: str, use_ai: bool) -> int:
     print(f"Claude cost ${budget.spent:.3f}")
     for e in errors:
         print("error:", e)
+    return 0
+
+
+def build_kit_for(p: Posting, *, store: Store, settings: Settings, profile: Profile,
+                  claude: Claude | None, fetcher=None, fetch: bool = True) -> dict:
+    """Build (or rebuild) the apply kit for one posting and save it. Approved answers from
+    an earlier kit for the same posting are kept."""
+    from .applykit import blocked_reason, build_kit, kit_status
+
+    app = store.get_application(p.key) or {}
+    old = store.get_kit(p.key)
+    own_fetcher = fetcher is None and fetch
+    if own_fetcher:
+        fetcher = Fetcher(settings.http_delay_seconds)
+    try:
+        kit = build_kit(p, profile, fetcher=fetcher,
+                        has_resume=bool(app.get("resume_path")
+                                        and Path(app["resume_path"]).exists()),
+                        has_cover_letter=bool(app.get("cover_letter_path")
+                                              and Path(app["cover_letter_path"]).exists()),
+                        library=store.library(), claude=claude, model=settings.tailor_model)
+    finally:
+        if own_fetcher:
+            fetcher.close()
+    data = kit.to_json()
+    if old:  # keep what the user already approved or typed for the same question
+        prev = {f["id"]: f for f in old["fields"]}
+        for f in data["fields"]:
+            o = prev.get(f["id"])
+            if o and o.get("status") == "approved" and o.get("label") == f["label"]:
+                f.update(value=o.get("value"), status="approved", note=o.get("note") or "",
+                         flags=[])
+    store.save_kit(p.key, data, kit_status(data["fields"]), blocked_reason(data["fields"]))
+    return store.get_kit(p.key) or data
+
+
+def cmd_apply_kit(settings: Settings, key: str, use_ai: bool) -> int:
+    settings, store, profile, p, _f, _result, budget = _one_posting(settings, key)
+    ai = AI(settings, profile, budget, use_ai)
+    kit = build_kit_for(p, store=store, settings=settings, profile=profile,
+                        claude=ai.claude if ai.ok else None)
+    counts: dict[str, int] = {}
+    for f in kit["fields"]:
+        counts[f["status"]] = counts.get(f["status"], 0) + 1
+    print(f"Apply kit for {p.company} - {p.title}: {kit['status']} ({kit['ats']}; "
+          + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())) + ")")
+    for w in kit.get("warnings") or []:
+        print("note:", w)
+    print(f"Claude cost ${budget.spent:.3f}")
+    return 0
+
+
+def cmd_add_job(settings: Settings, key: str, use_ai: bool) -> int:
+    """Score a job you added by hand (dashboard "Add a job"). It is kept whatever the
+    filters say, since you chose it: their notes are shown on the job page instead."""
+    settings, store, profile, p, f, _result, budget = _one_posting(settings, key)
+    if is_thin(p):
+        fetcher = Fetcher(settings.http_delay_seconds)
+        try:
+            if Enricher(store, fetcher, max_fetches=1).enrich(p):
+                f = make_filters(settings, profile, load_commute_rules(
+                    settings.locations_path, settings.max_commute_minutes))(p)
+        finally:
+            fetcher.close()
+    coop = co_op_check(p, f, CoOpRules.from_dict(profile.raw.get("co_op")))
+    result = heuristic_score(p, f, coop, profile)
+    ai = AI(settings, profile, budget, use_ai)
+    if ai.ok and ai.scorer:
+        try:
+            result = ai.scorer.score(p, f, coop)
+        except AuthFailed:
+            print(AUTH_FAILED_MESSAGE)
+        except Exception as e:  # keep the keyword score
+            print(f"Claude scoring failed ({type(e).__name__}); using the keyword score")
+    store.add_score(p.key, kept=1, filter_reasons=f.reasons, job_type=f.job_type,
+                    role_family=f.role_family, location_class=f.location_class,
+                    needs_housing=int(f.needs_housing), score=result.score,
+                    reason=result.reason, strengths=result.strengths, gaps=result.gaps,
+                    co_op=result.co_op, co_op_reason=result.co_op_reason, model=result.model,
+                    rules_version=RULES_VERSION, details=filter_details(f))
+    store.ensure_application(p.key)
+    print(f"Added {p.company} - {p.title}: {result.score}/5 ({result.model}). "
+          f"Claude cost ${budget.spent:.3f}")
     return 0
 
 
@@ -805,6 +924,20 @@ def main(argv: list[str] | None = None) -> int:
     cl = sub.add_parser("cover-letter", help="write the cover letter for one posting")
     cl.add_argument("key")
     cl.add_argument("--no-ai", action="store_true")
+    ak = sub.add_parser("apply-kit", help="build the apply kit (form answers) for one posting")
+    ak.add_argument("key")
+    ak.add_argument("--no-ai", action="store_true")
+    dr = sub.add_parser("apply-dry-run", help="server dry run: fill the form, screenshot, "
+                                              "never submit")
+    dr.add_argument("key")
+    sb = sub.add_parser("apply-submit", help="submit after your approval of a dry run")
+    sb.add_argument("key")
+    sb.add_argument("attempt", type=int)
+    aj = sub.add_parser("add-job", help="score a job added by hand in the dashboard")
+    aj.add_argument("key")
+    aj.add_argument("--no-ai", action="store_true")
+    mc = sub.add_parser("mail-check", help="read the job inbox now (read-only)")
+    mc.add_argument("--no-ai", action="store_true")
     db = sub.add_parser("dashboard", help="start the web dashboard")
     db.add_argument("--host", default="0.0.0.0",  # inside the container; compose limits it
                     help="address to listen on (default 0.0.0.0 inside Docker)")
@@ -825,9 +958,24 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_dashboard_hash(args.password)
     if args.cmd == "dashboard":
         return cmd_dashboard(settings, args.host, args.port)
-    if args.cmd in ("tailor-one", "cover-letter"):
+    if args.cmd in ("tailor-one", "cover-letter", "apply-kit", "apply-dry-run",
+                    "apply-submit", "mail-check", "add-job"):
+        label = f"{args.cmd} {getattr(args, 'key', '')}".strip()
         try:
-            with run_lock(settings.db_path, f"{args.cmd} {args.key}"):
+            with run_lock(settings.db_path, label):
+                if args.cmd == "add-job":
+                    return cmd_add_job(settings, args.key, not args.no_ai)
+                if args.cmd == "apply-kit":
+                    return cmd_apply_kit(settings, args.key, not args.no_ai)
+                if args.cmd == "apply-dry-run":
+                    from .autosubmit import cmd_dry_run
+                    return cmd_dry_run(settings, args.key)
+                if args.cmd == "apply-submit":
+                    from .autosubmit import cmd_submit
+                    return cmd_submit(settings, args.key, args.attempt)
+                if args.cmd == "mail-check":
+                    from .mail import cmd_mail_check
+                    return cmd_mail_check(settings, use_ai=not args.no_ai)
                 if args.cmd == "tailor-one":
                     return cmd_tailor_one(settings, args.key, not args.no_ai,
                                           not args.no_rendercv)

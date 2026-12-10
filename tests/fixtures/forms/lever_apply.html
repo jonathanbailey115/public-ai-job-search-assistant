@@ -1,0 +1,31 @@
+<!doctype html><html><head><title>Example - QA Intern</title>
+<script src="https://js.hcaptcha.com/1/secure-api.js?host=jobs.lever.co"></script></head><body>
+<form method="POST" action="/examplesoft/a1b2c3d4-0001/apply">
+<ul><li class="application-question"><div class="application-label">Resume/CV</div><input type="file" name="resume" id="resume-upload-input"></li>
+<li class="application-question"><div class="application-label">Full name</div><input type="text" name="name" required></li>
+<li class="application-question"><div class="application-label">Email</div><input type="email" name="email" required></li>
+<li class="application-question"><div class="application-label">Phone</div><input type="text" name="phone"></li>
+<li class="application-question"><div class="application-label">Current location</div><input type="text" name="location" id="location-input" required></li>
+<li class="application-question"><div class="application-label">Current company</div><input type="text" name="org"></li>
+<li class="application-question"><div class="application-label">LinkedIn URL</div><input type="text" name="urls[LinkedIn]"></li>
+<li class="application-question"><div class="application-label">GitHub URL</div><input type="text" name="urls[GitHub]"></li>
+</ul><input type="hidden" name="cards[card-auth][baseTemplate]" value="{&quot;text&quot;: &quot;Work Authorization&quot;, &quot;fields&quot;: [{&quot;type&quot;: &quot;multiple-choice&quot;, &quot;text&quot;: &quot;Are you legally authorized to work in the country for which you are applying?&quot;, &quot;required&quot;: true, &quot;id&quot;: &quot;8f71&quot;, &quot;options&quot;: [{&quot;text&quot;: &quot;Yes&quot;}, {&quot;text&quot;: &quot;No&quot;}]}, {&quot;type&quot;: &quot;multiple-choice&quot;, &quot;text&quot;: &quot;Will you now or in the future require sponsorship for employment visa status (e.g., H-1B, etc.)?&quot;, &quot;required&quot;: true, &quot;id&quot;: &quot;1e4c&quot;, &quot;options&quot;: [{&quot;text&quot;: &quot;Yes&quot;}, {&quot;text&quot;: &quot;No&quot;}]}], &quot;id&quot;: &quot;card-auth&quot;}">
+<input type="hidden" name="cards[card-heard][baseTemplate]" value="{&quot;text&quot;: &quot;How did you hear about this opportunity?&quot;, &quot;fields&quot;: [{&quot;type&quot;: &quot;dropdown&quot;, &quot;text&quot;: &quot;Please tell us how you heard about this opportunity.&quot;, &quot;required&quot;: true, &quot;id&quot;: &quot;c77e&quot;, &quot;options&quot;: [{&quot;text&quot;: &quot;Handshake&quot;}, {&quot;text&quot;: &quot;LinkedIn&quot;}, {&quot;text&quot;: &quot;Company Website&quot;}, {&quot;text&quot;: &quot;Other&quot;}]}], &quot;id&quot;: &quot;card-heard&quot;}">
+<input type="hidden" name="cards[card-extra][baseTemplate]" value="{&quot;text&quot;: &quot;Additional Questions&quot;, &quot;fields&quot;: [{&quot;type&quot;: &quot;textarea&quot;, &quot;text&quot;: &quot;What has been your favorite project or proudest accomplishment? Why?&quot;, &quot;required&quot;: false, &quot;id&quot;: &quot;9c81&quot;}], &quot;id&quot;: &quot;card-extra&quot;}">
+<input type="hidden" name="cards[card-notetaker][baseTemplate]" value="{&quot;text&quot;: &quot;AI Notetaker&quot;, &quot;fields&quot;: [{&quot;type&quot;: &quot;multiple-choice&quot;, &quot;text&quot;: &quot;As part of our interview process, we may use AI notetakers. Do you consent?&quot;, &quot;required&quot;: true, &quot;id&quot;: &quot;a85a&quot;, &quot;options&quot;: [{&quot;text&quot;: &quot;Yes, I consent&quot;}, {&quot;text&quot;: &quot;No, I do not consent&quot;}]}], &quot;id&quot;: &quot;card-notetaker&quot;}">
+<button id="btn-submit" type="submit">Submit application</button></form>
+<div class="application-question"><div class="text">Are you legally authorized to work in the country for which you are applying?</div>
+<label><input type="radio" name="cards[card-auth][field0]" value="Yes" required>Yes</label>
+<label><input type="radio" name="cards[card-auth][field0]" value="No">No</label></div>
+<div class="application-question"><div class="text">Will you now or in the future require sponsorship?</div>
+<label><input type="radio" name="cards[card-auth][field1]" value="Yes" required>Yes</label>
+<label><input type="radio" name="cards[card-auth][field1]" value="No">No</label></div>
+<div class="application-question"><div class="text">Please tell us how you heard about this opportunity.</div>
+<select name="cards[card-heard][field0]" required><option value="">Select</option><option>Handshake</option><option>LinkedIn</option><option>Company Website</option><option>Other</option></select></div>
+<div class="application-question"><div class="text">What has been your favorite project?</div>
+<textarea name="cards[card-extra][field0]"></textarea></div>
+<div class="application-question"><div class="text">AI notetakers</div>
+<label><input type="radio" name="cards[card-notetaker][field0]" value="Yes, I consent" required>Yes, I consent</label>
+<label><input type="radio" name="cards[card-notetaker][field0]" value="No, I do not consent">No, I do not consent</label></div>
+<script>window.__submitted = false; document.querySelector('form').addEventListener('submit', e => { window.__submitted = true; e.preventDefault(); });</script>
+</body></html>

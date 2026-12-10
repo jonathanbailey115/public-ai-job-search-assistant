@@ -10,7 +10,8 @@ Allow an hour or two, most of it for writing your profile.
 Contents: [Requirements](#requirements) · [Install](#1-install-docker-and-clone) ·
 [.env](#2-create-env) · [Profile](#3-write-your-profile) ·
 [Search settings](#4-customize-the-search) · [Test](#5-build-and-test) ·
-[Schedule](#6-turn-on-the-schedule) · [Dashboard](#7-dashboard) · [Discord](#discord) ·
+[Schedule](#6-turn-on-the-schedule) · [Dashboard](#7-dashboard) ·
+[Applying and email](#8-applying-email-tracking-and-the-helpers-optional) · [Discord](#discord) ·
 [Optional search APIs](#optional-search-apis) · [Updating](#updating) · [Costs](#costs) ·
 [Rotating the API key](#rotating-the-claude-api-key) · [Troubleshooting](#troubleshooting)
 
@@ -22,7 +23,9 @@ Contents: [Requirements](#requirements) · [Install](#1-install-docker-and-clone
 - A Claude API key from https://platform.claude.com (pay as you go; see [Costs](#costs)). It
   also runs without one, using keyword scoring and your facts word for word.
 - Optional: Tailscale, to open the dashboard from your phone; a Discord server for
-  notifications; free keys for Adzuna, JSearch and USAJOBS.
+  notifications; free keys for Adzuna, JSearch and USAJOBS; a Gmail account you use for job
+  searching (email tracking, with an app password); a Windows PC with Python 3.12 (form
+  filler) and a Chromium-based browser such as Chrome or Edge (browser helper).
 
 ## 1. Install Docker and clone
 
@@ -215,16 +218,50 @@ every change, and a 15-minute lockout after 5 wrong passwords. Delete
 
 | Page or button | What it does |
 | --- | --- |
-| Today | New matches since the last run, and the run status. |
-| Matches | Every scored posting, filterable by score, role family and status. |
-| Review page | The posting, why it matched, the resume preview, keyword coverage, form answers. |
-| Approve & apply | Shows what you'll send, opens the application page; **I submitted it** marks it applied. |
-| Regenerate / Make resume | Re-tailors with Claude (counts toward the budget). |
-| Generate cover letter | Writes a fact-checked cover letter; you can edit it and the PDF is rebuilt. |
-| Skip | Removes the job from your queue, with an optional reason. |
-| Applications | Status tracking: prepared, applied, interviewing, offer, rejected, skipped. |
-| Run now | Starts a run in the background (only one runs at a time). |
-| Settings | Score cutoff, resumes per run, commute limit, pay floor, budgets. Saved values override `.env`; **Reset** goes back. |
+| Today | Resumes ready for review, postings worth a look, sources and issues from the last run, and recent runs. **Run now** starts a run in the background (only one runs at a time). |
+| Matches | Every scored posting in a table, searchable and filterable by score, field, credit check, location type and status. **Add a job** adds one you found yourself; it's scored in about a minute. |
+| Job page | The posting and **Why it matched**, with tabs: **Resume** (exact preview), **Keywords**, **Cover letter** (edit it and the PDF is rebuilt) and **Apply**. **Approve & apply**, **Rebuild**, **Skip job**. |
+| Apply tab | The apply kit (every form question with your answer, copy buttons, your files), **Ask about this job**, the `jobassist-fill` command for your PC, and the optional auto-submit (**Dry run** → screenshots → **Approve & submit**). **I submitted it** marks it applied. |
+| Applications | Status tracking: prepared, applied, assessment, interviewing, offer, rejected, skipped. |
+| Inbox | Job emails read from your Gmail: status changes it made, ones to **Check these** (confirm, link to a job or dismiss), and follow-up drafts. **Check now** reads new mail. |
+| Profile | What the program knows about you, and which facts are usable. |
+| Settings | Score cutoff, resumes per run, commute limit, pay floor, budgets, follow-up days. Saved values override `.env`; **Reset** goes back. **Devices**: tokens for the form filler and browser helper (shown once; **Revoke** any time). |
+
+## 8. Applying, email tracking and the helpers (optional)
+
+Everything here is optional and documented step by step in [APPLYING.md](APPLYING.md):
+
+- **Apply kits** are built automatically for every new resume. Each kit lists the job's
+  application form questions with your answers: from `standard_answers` in your profile, or
+  drafted by Claude from your facts and fact-checked, waiting for your **Approve**. Fill in
+  `standard_answers` (work authorization, sponsorship, start date, pay, how you heard) so
+  most fields are ready.
+- **Three ways to apply:** copy and paste from the kit; **fill in my browser** with
+  `jobassist-fill` on a Windows PC (fills the form in your own browser and stops; you click
+  Submit); or **auto-submit** from the server, off by default (`APPLY_AUTOSUBMIT=1` and an
+  image built with `--build-arg INSTALL_BROWSER=1`), which only submits after you approve a
+  dry run's screenshots and never on a form with a CAPTCHA.
+- **Ask about this job** on the Apply tab answers any pasted form question in a few seconds
+  from your profile, the job's resume and cover letter, and your approved answers.
+- **Browser helper extension** (`tools/browser_helper`): load it unpacked in Chrome, Edge or
+  another Chromium browser, set your dashboard address (for example
+  `http://YOUR-SERVER:8800`) and a device token in its Options, then right-click a
+  question on any application form to ask. It only inserts an answer when you press
+  **Insert** and never clicks or submits.
+- **Email tracking:** create a Gmail app password (2-Step Verification must be on) and add
+  to `.env`:
+
+  ```
+  GMAIL_IMAP_USER=you@gmail.com
+  GMAIL_IMAP_APP_PASSWORD=your16letterapppassword
+  ```
+
+  Then `docker compose up -d dashboard` and **Inbox → Check now**. The mailbox is opened
+  read-only; only job emails are kept (a short snippet, deleted after 180 days).
+
+The form filler and browser helper reach the dashboard with a **device token** from
+**Settings → Devices**, so the dashboard must be reachable from that computer (same network,
+VPN or Tailscale).
 
 ## Discord
 
@@ -253,6 +290,11 @@ Each is skipped until its key is set in `.env`. After adding one, run
 ```bash
 cd ~/job-search-assistant && git pull && docker compose build && docker compose up -d dashboard
 ```
+
+If you use the browser helper, the pop-up shows **Update available** when the server has a
+newer version: run `git pull` in the folder on your PC that you loaded it from, then click
+reload on its card in the browser's extensions page. Update the form filler with the same
+`pip install --user --upgrade "git+..."` command you installed it with.
 
 ## Costs
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Briefcase } from "lucide-react";
 import { api, setCsrf } from "../api";
 
 export default function Login({ configured, onLogin }: { configured: boolean; onLogin: () => void }) {
@@ -24,9 +25,9 @@ export default function Login({ configured, onLogin }: { configured: boolean; on
           }
         }}
       >
-        <div className="brand" style={{ padding: 0 }}>
-          <img src="/favicon.svg" alt="" />
-          <div>Job Search Assistant<small>Self-hosted</small></div>
+        <div className="brand">
+          <div className="brand-mark"><Briefcase size={18} /></div>
+          <div><b>Job Search Assistant</b><span>Self-hosted</span></div>
         </div>
         {!configured ? (
           <p className="error">
@@ -41,7 +42,7 @@ export default function Login({ configured, onLogin }: { configured: boolean; on
                 onChange={(e) => setPassword(e.target.value)} />
             </label>
             {error && <p className="error">{error}</p>}
-            <button className="btn primary" disabled={busy || !password}>Log in</button>
+            <button className="btn primary" style={{ width: "100%" }} disabled={busy || !password}>Log in</button>
           </>
         )}
       </form>

@@ -42,7 +42,14 @@ makes sure only one run happens at a time.
   Town names only match when the posting also names your state.
 - **Pay:** below `pay_floor_hourly` (or unpaid) is dropped; between the floor and
   `pay_preferred_min_hourly` is kept but flagged.
+- **Remote detection:** a job counts as remote from the location line, a title such as
+  "Remote QA Intern", or clear wording near the start of the description ("fully remote",
+  "remote or hybrid"). Negations ("not a remote position", "remote work is unavailable")
+  veto the description, and "hybrid cloud" or "hybrid infrastructure" don't count as a
+  hybrid work option.
 - **Posting age:** older than `MAX_POSTING_AGE_DAYS` is dropped.
+- **Suspicious links:** an apply link on a host that looks like a test or demo site gets a
+  warning to check the company's own careers page first.
 - **Internship credit check** (optional `co_op` block in the profile): each posting is rated
   *likely* (field-related, starts in your start window, long enough for the hours), *check*
   (not enough information, a late start, too few hours) or *no* (wrong term, not
@@ -112,22 +119,89 @@ source and `.notes.txt` next to them.
 `notify.py` posts a Discord summary: new resumes with PDFs attached, a few "worth a look"
 postings, per-source counts and failures, cost, and API-key expiry reminders (`keyexpiry.py`).
 
-## 9. Store
+## 9. Apply kit
+
+For every new resume, `applykit.py` builds an apply kit (`build_kit_for` in `run.py`):
+
+1. Detect the applicant tracking system from the posting URL.
+2. Read the form's questions where a public, read-only source exists (the Greenhouse job
+   board API, Lever's hosted form page, Ashby's hosted-page API). Other sites get the usual
+   fields.
+3. Answer each question from a source: your contact and education (profile); knockout
+   answers such as work authorization, sponsorship, start date, relocation, pay and how you
+   heard (`standard_answers` only); the resume and cover-letter PDFs; "decline to
+   self-identify" for demographic questions; Claude drafts for free-text questions, checked
+   with the cover-letter rules and waiting for your approval; and *your answer* for legal
+   agreements, consents and anything else only you can decide.
+
+Approved answers are remembered by question and offered again (still for approval) on later
+kits. The kit is what the dashboard's Apply tab shows, what the Windows filler
+(`tools/fill_local`, `jobassist-fill`) types into your browser, and what the optional
+auto-submit (`autosubmit.py`) uses. Auto-submit is off unless `APPLY_AUTOSUBMIT=1`; it does a
+dry run with screenshots first, submits only after you approve it within 30 minutes, and
+stops on any CAPTCHA, login wall, email code or unknown required field. It is never used on
+LinkedIn, Indeed or Handshake.
+
+Jobs that score 4-5 get a cover letter along with the resume when Claude is available.
+
+## 10. Ask about this job
+
+`ask.py` answers one pasted application question for one job, in the request itself (so it
+works while a run is going). Claude gets the posting, your profile facts, the resume bullets
+and cover letter made for this job, and up to 10 of your approved answers. The answer is
+fact-checked like kit drafts; text you edit, and answers reused from another job, get the
+same no-Claude check (numbers and technologies must be in your profile or the posting, and
+no other company's name). Every ask is stored; approving one adds it to your answer library.
+Asks are rate limited and count toward the budget.
+
+The browser helper extension (`tools/browser_helper`, Manifest V3) calls the same code with
+a device token. It matches the form page's address to your jobs (ATS job IDs, then site),
+asks, and inserts the answer into the box you clicked only when you press Insert. It never
+clicks or submits. The server reports the latest helper version, and the pop-up shows
+**Update available** when yours is older.
+
+## 11. Email
+
+`mail.py` runs after each run (and from **Inbox → Check now**) when `GMAIL_IMAP_USER` and
+`GMAIL_IMAP_APP_PASSWORD` are set. It opens the mailbox read-only (IMAP `EXAMINE` and
+`BODY.PEEK`, so nothing is marked read, moved or deleted; there is no code that sends mail)
+and only looks at messages newer than the last one it saw. Each message goes through a free
+prefilter, is matched to an application, and is classified by Claude Haiku (or keyword rules
+without a key). Confident (85%+) and matched messages move the application's status forward
+(never backward, and an offer is never changed to rejected); others go to the Inbox to
+check. Only job emails are stored: sender name, subject, date and a 500-character snippet,
+removed after 180 days. After `FOLLOW_UP_DAYS` without a reply, a follow-up draft appears in
+the Inbox for you to send yourself.
+
+## 12. Store
 
 `state/jobassist.db` (SQLite, `db.py`) holds every posting seen, scores and reasons,
-applications and their status history, runs, learned boards, dashboard settings and Claude
-usage. `llm.py` records the cost of every call and enforces `RUN_BUDGET_USD` and
+applications and their status history, apply kits and approved answers, asked questions,
+job emails and follow-ups, devices, auto-submit attempts, runs, learned boards, dashboard
+settings and Claude usage. `llm.py` records the cost of every call and enforces `RUN_BUDGET_USD` and
 `MONTHLY_BUDGET_USD`.
 
 ## Dashboard
 
 `src/jobassist/web/` is a FastAPI app (`app.py`, `auth.py`, `tasks.py`) that serves the React
 + TypeScript app built from `web/`. It runs as its own container and listens only on
-`DASHBOARD_BIND`. Long jobs (Run now, Regenerate, cover letters) run in the background and
-share the run lock with the timer.
+`DASHBOARD_BIND`. Long jobs (Run now, Regenerate, cover letters, apply kits, scoring an
+added job, auto-submit dry runs) run in the background and share the run lock with the timer.
+Ask about this job answers in the request.
+
+The pages are Today, Matches (with **Add a job**), Applications, Inbox, Profile and Settings,
+and a job page with Why it matched and Resume, Keywords, Cover letter and Apply tabs. The
+design uses Inter and JetBrains Mono (bundled with `@fontsource`, no external requests) and
+Lucide icons, and has a bottom bar on phones.
+
+`/api/device/*` endpoints serve the form filler and browser helper. They take a device token
+(Settings → Devices, stored hashed, revocable) instead of the login session, and can only
+read kits and files, ask questions, and record that you filled or submitted a form.
 
 ## Tests
 
-`tests/` uses saved sample feeds in `tests/fixtures/` and a fake Claude client, so the suite
-needs no network and no API key. The fictional profile in `data/profile.example.yaml` is the
+`tests/` uses saved sample feeds and application forms in `tests/fixtures/`, a fake Claude
+client and a fake IMAP server, so the suite needs no network and no API key. The filler and
+browser-extension tests run in Playwright's Chromium when it's installed and skip
+otherwise. The fictional profile in `data/profile.example.yaml` is the
 test profile.

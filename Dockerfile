@@ -25,6 +25,17 @@ COPY pyproject.toml ./
 COPY src ./src
 RUN pip install .
 
+# Optional: a headless browser for the server auto-submit (off by default, ~400 MB).
+# Build with: docker compose build --build-arg INSTALL_BROWSER=1
+ARG INSTALL_BROWSER=0
+COPY tools/fill_local ./tools/fill_local
+RUN if [ "$INSTALL_BROWSER" = "1" ]; then \
+      pip install ./tools/fill_local \
+      && PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers playwright install --with-deps chromium \
+      && chmod -R a+rx /opt/pw-browsers; \
+    fi
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+
 COPY data ./data
 COPY tests/fixtures ./tests/fixtures
 COPY --from=web /web/dist ./web/dist

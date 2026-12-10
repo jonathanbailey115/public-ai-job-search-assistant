@@ -1,0 +1,174 @@
+{
+ "data": {
+  "jobPosting": {
+   "id": "34413f8d",
+   "title": "QA Intern",
+   "applicationForm": {
+    "id": "form",
+    "sections": [
+     {
+      "title": null,
+      "fieldEntries": [
+       {
+        "id": "form__systemfield_name",
+        "field": {
+         "id": "_systemfield_name-f",
+         "path": "_systemfield_name",
+         "title": "Legal Name",
+         "type": "String"
+        },
+        "isRequired": true,
+        "descriptionHtml": null
+       },
+       {
+        "id": "form__systemfield_email",
+        "field": {
+         "id": "_systemfield_email-f",
+         "path": "_systemfield_email",
+         "title": "Email",
+         "type": "Email"
+        },
+        "isRequired": true,
+        "descriptionHtml": null
+       },
+       {
+        "id": "form_4b71793a",
+        "field": {
+         "id": "4b71793a-f",
+         "path": "4b71793a",
+         "title": "Phone",
+         "type": "Phone"
+        },
+        "isRequired": true,
+        "descriptionHtml": null
+       },
+       {
+        "id": "form__systemfield_location",
+        "field": {
+         "id": "_systemfield_location-f",
+         "path": "_systemfield_location",
+         "title": "Where do you plan on working from (for payroll tax purposes)?",
+         "type": "Location"
+        },
+        "isRequired": true,
+        "descriptionHtml": null
+       },
+       {
+        "id": "form__systemfield_resume",
+        "field": {
+         "id": "_systemfield_resume-f",
+         "path": "_systemfield_resume",
+         "title": "Resume",
+         "type": "File"
+        },
+        "isRequired": true,
+        "descriptionHtml": null
+       },
+       {
+        "id": "form_dc915b3a",
+        "field": {
+         "id": "dc915b3a-f",
+         "path": "dc915b3a",
+         "title": "LinkedIn Profile",
+         "type": "String"
+        },
+        "isRequired": true,
+        "descriptionHtml": null
+       },
+       {
+        "id": "form_6686ff1d",
+        "field": {
+         "id": "6686ff1d-f",
+         "path": "6686ff1d",
+         "title": "Cover Letter",
+         "type": "File"
+        },
+        "isRequired": false,
+        "descriptionHtml": null
+       },
+       {
+        "id": "form_3080cfba",
+        "field": {
+         "id": "3080cfba-f",
+         "path": "3080cfba",
+         "title": "Do you have a minimum of 7 years of experience building software? ",
+         "type": "Boolean"
+        },
+        "isRequired": true,
+        "descriptionHtml": null
+       },
+       {
+        "id": "form_0086e069",
+        "field": {
+         "id": "0086e069-f",
+         "path": "0086e069",
+         "title": "Please elaborate on your experience with test automation",
+         "type": "LongText"
+        },
+        "isRequired": true,
+        "descriptionHtml": null
+       },
+       {
+        "id": "form_aa11",
+        "field": {
+         "id": "aa11-f",
+         "path": "aa11",
+         "title": "Here's some text encoded in a common format. Figure out the correct secret and submit it in the field below. IyEvdXNy",
+         "type": "String"
+        },
+        "isRequired": true,
+        "descriptionHtml": null
+       },
+       {
+        "id": "form_bb22",
+        "field": {
+         "id": "bb22-f",
+         "path": "bb22",
+         "title": "Will you now or in the future require sponsorship?",
+         "type": "ValueSelect",
+         "selectableValues": [
+          {
+           "label": "Yes",
+           "value": "Yes"
+          },
+          {
+           "label": "No",
+           "value": "No"
+          }
+         ]
+        },
+        "isRequired": true,
+        "descriptionHtml": null
+       },
+       {
+        "id": "form_cc33",
+        "field": {
+         "id": "cc33-f",
+         "path": "cc33",
+         "title": "Gender",
+         "type": "ValueSelect",
+         "selectableValues": [
+          {
+           "label": "Male",
+           "value": "Male"
+          },
+          {
+           "label": "Female",
+           "value": "Female"
+          },
+          {
+           "label": "Decline to self-identify",
+           "value": "Decline to self-identify"
+          }
+         ]
+        },
+        "isRequired": false,
+        "descriptionHtml": null
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

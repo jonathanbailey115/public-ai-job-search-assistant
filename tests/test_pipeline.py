@@ -353,3 +353,24 @@ def test_role_mix_line():
     assert s.role_mix_line() == ("By field: IT support 50, networking/security 27, QA 25, "
                                  "AI 199, software 705")
     assert "By field:" in s.headline()
+
+
+def test_high_scores_get_a_cover_letter_with_the_resume(settings):
+    settings = replace(settings, anthropic_api_key="test-key")
+    store = Store(settings.db_path)
+    s = run_pipeline(settings, fixtures=FIXTURES, use_rendercv=False,
+                     claude_client=FakeClient(_ai_handler), store=store)
+    assert s.matches and all(m.score >= 4 for m in s.matches)
+    for m in s.matches:
+        assert store.get_application(m.key)["cover_letter_text"]
+        assert m.cover_letter and Path(m.cover_letter).exists()
+
+
+def test_no_forced_cover_letter_without_ai(settings):
+    """Without Claude there's no point forcing a template letter for every 4-5."""
+    store = Store(settings.db_path)
+    s = run_pipeline(settings, fixtures=FIXTURES, use_ai=False, use_rendercv=False, store=store)
+    for m in s.matches:
+        app = store.get_application(m.key)
+        assert not app["cover_letter_text"] or "cover letter" in (
+            store.get_posting(m.key)["description"] or "").lower()
